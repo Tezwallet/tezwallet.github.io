@@ -1,0 +1,16 @@
+{
+  "name": "TezWallet",
+  "short_name": "TezWallet",
+  "description": "Virtual account and digital asset market information simulator",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#071018",
+  "theme_color": "#071018",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
