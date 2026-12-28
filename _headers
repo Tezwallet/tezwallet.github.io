@@ -1,0 +1,11 @@
+/admin
+  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+
+/admin.html
+  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
