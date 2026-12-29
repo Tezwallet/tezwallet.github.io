@@ -64,6 +64,41 @@ await call('send',withdraw())
 assert.equal((await call('state')).me.held,1000000)
 await review()
 assert.equal((await call('state')).me.balance,0)
+const pool='A'.repeat(40), coin='dex:solana:'+pool
+const mockFetch=globalThis.fetch
+globalThis.fetch=async url=>{
+ if(!url.includes('geckoterminal'))return mockFetch(url)
+ if(url.includes('ohlcv'))return Response.json({data:{attributes:{ohlcv_list:[[Math.floor(Date.now()/60000)*60-72*3600,0,0,0,0.25,500]]}}})
+ return Response.json({data:[{id:'solana_'+pool,attributes:{name:'MEME / SOL',address:pool,base_token_price_usd:'1',reserve_in_usd:'70000',pool_created_at:new Date(Date.now()-96*3600000).toISOString(),volume_usd:{h24:30000}}}]})
+}
+const dex=await call('dex')
+assert.equal(dex.quotes[coin].change,300)
+assert.equal((await call('market')).quotes[coin],undefined)
+const dexOrder={...buy,symbol:coin,quote:dex.id,nonce:crypto.randomUUID()}
+assert.equal((await call('trade',dexOrder,409)).error,'Hisob mavjud emas')
+cookie=owner
+await call('adjust',{...withdraw(),kind:'deposit'})
+cookie=client
+await call('trade',dexOrder)
+assert.equal((await call('state')).me.held,1000000)
+await call('trade',{...buy,nonce:crypto.randomUUID()},409)
+await review('rejected')
+assert.equal((await call('state')).me.held,0)
+await call('trade',{...dexOrder,nonce:crypto.randomUUID()})
+await review()
+const position=async()=> (await call('market')).positions.find(x=>x.symbol===coin)
+assert.equal((await position()).available,8000000000)
+const sale={...dexOrder,side:'sell',units:8000000000,nonce:crypto.randomUUID()}
+await call('trade',sale)
+assert.equal((await position()).available,0)
+await review()
+assert.equal((await position()).total,0)
+assert.equal((await call('state')).me.balance,1000000)
+cookie=owner
+await call('adjust',withdraw())
+cookie=client
+console.log('PASS DEX 72h, reserve, reject, approve, sell')
+
 console.log('PASS')
 await call('send',{...withdraw(),kind:'payment',rail:'virtual'})
 assert.equal((await call('state')).items[0].status,'pending')

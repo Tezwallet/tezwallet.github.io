@@ -47,8 +47,44 @@ async function collect(){
  })()])
  return out
 }
+const gt='https://api.geckoterminal.com/api/v2'
+const dexKey=/^dex:(solana|base|eth|bsc):[a-zA-Z0-9]{25,65}$/
+async function dex(q,uid){
+ const now=Date.now(),id='dex-'+crypto.randomUUID()
+ const cached=await q("SELECT * FROM market_snap WHERE id LIKE 'dex-%' ORDER BY created DESC LIMIT 1").first()
+ const holdings=(await q("SELECT DISTINCT symbol FROM holdings WHERE total>0 AND symbol LIKE 'dex:%'").all()).results.map(x=>x.symbol).filter(k=>dexKey.test(k))
+ const prior=cached?JSON.parse(cached.data):{}
+ if(cached&&now-cached.created<60000&&holdings.every(k=>prior[k]))return {quotes:prior,id:cached.id,created:cached.created}
+ const pools=new Map(),quotes={}
+ function add(row){
+  const a=row.attributes,net=row.id.split('_')[0],key='dex:'+net+':'+a.address
+  if(!dexKey.test(key)||!Number.isFinite(+a.base_token_price_usd)||!(+a.base_token_price_usd>0))return
+  if(!holdings.includes(key)&&!(+a.reserve_in_usd>=5000&&+a.volume_usd?.h24>=1000))return
+  const name=String(a.name).split(' / ')[0].replace(/[^a-zA-Z0-9.$_-]/g,'').slice(0,18)||net
+  pools.set(key,{net,addr:a.address,name,p:+a.base_token_price_usd,at:Date.now(),source:'GeckoTerminal',age:now-Date.parse(a.pool_created_at),day:+a.price_change_percentage?.h24||0})
+ }
+ const queries=['/networks/solana/trending_pools','/networks/base/trending_pools','/networks/solana/pools','/search/pools?query='+['PEPE','BONK','WIF','DOGE','MEME','FLOKI'][Math.floor(now/60000)%6]]
+ for(const net of ['solana','eth','base','bsc']){
+  const list=holdings.filter(k=>k.split(':')[1]===net).map(k=>k.split(':')[2])
+  for(let i=0;i<list.length&&queries.length<10;i+=20)queries.push('/networks/'+net+'/pools/multi/'+list.slice(i,i+20).join(','))
+ }
+ await Promise.allSettled(queries.map(async path=>{for(const r of (await feed(gt+path)).data)add(r)}))
+ const sorted=[...pools].sort((a,b)=>b[1].day-a[1].day)
+ const target=Math.floor(now/60000)*60-72*3600
+ const watch=sorted.filter(([,v])=>v.age>=72*3600000).slice(0,10)
+ for(const [k,v] of sorted)if(holdings.includes(k)||watch.some(([key])=>key===k)||Object.keys(quotes).length<15||/PEPE|BONK|WIF|DOGE|MEME|FLOKI/i.test(v.name))quotes[k]=v
+ await Promise.allSettled(watch.map(async ([k,v])=>{
+  const data=await feed(gt+'/networks/'+v.net+'/pools/'+v.addr+'/ohlcv/minute?aggregate=1&currency=usd&token=base&limit=5&before_timestamp='+(target+60))
+  const bar=data.data.attributes.ohlcv_list.find(b=>b[0]<=target&&b[0]>=target-60&&+b[4]>0)
+  if(bar){const change=(v.p/bar[4]-1)*100;if(Number.isFinite(change)){v.change=change;v.baseAt=bar[0]*1000}}
+ }))
+ if(Object.keys(quotes).length)await q("INSERT INTO market_snap VALUES(?,?,?)",id,now,JSON.stringify(quotes)).run()
+ await q("DELETE FROM market_snap WHERE created<? AND id LIKE 'dex-%'",now-300000).run()
+ return {id,quotes,created:now}
+}
+
 async function prices(q){
- const prev=await q("SELECT * FROM market_snap ORDER BY created DESC LIMIT 1").first()
+ const prev=await q("SELECT * FROM market_snap WHERE id NOT LIKE 'dex-%' ORDER BY created DESC LIMIT 1").first()
  const now=Date.now()
  if(prev&&now-prev.created<20000)return {id:prev.id,quotes:JSON.parse(prev.data),created:prev.created}
  const quotes=await collect()
@@ -60,7 +96,7 @@ async function prices(q){
 }
 async function trade(q,b,uid,rev,rate){
  const {side,symbol,nonce}=b
- if(!['buy','sell'].includes(side)||![...symbols,'XAUUSD'].includes(symbol)||!/^[-a-f0-9]{36}$/.test(nonce)||typeof b.quote!=='string')return fail()
+ if(!['buy','sell'].includes(side)||(![...symbols,'XAUUSD'].includes(symbol)&&!(typeof symbol==='string'&&dexKey.test(symbol)))||!/^[-a-f0-9]{36}$/.test(nonce)||typeof b.quote!=='string')return fail()
  const snapshot=await q('SELECT * FROM market_snap WHERE id=?',b.quote).first()
  const quote=snapshot&&JSON.parse(snapshot.data)[symbol],now=Date.now()
  if(!quote||quote.old||snapshot.created<now-90000||quote.at<now-900000||rev!==b.rev)return fail('Narx eskirgan. Bozorni yangilang.',409)
@@ -73,7 +109,8 @@ async function trade(q,b,uid,rev,rate){
  qty=b.units;amount=Math.floor(qty*price/scale)
  }
  if(!Number.isSafeInteger(qty)||qty<1||qty>9e15||!Number.isSafeInteger(amount)||amount<1||amount>1e11)return fail('Summa yoki miqdorni tekshiring')
- const method=JSON.stringify({symbol,qty,usd:quote.p,source:quote.source,at:quote.at})
+ if(side==='buy'){const acc=await q('SELECT balance-held AS free FROM accounts WHERE uid=?',uid).first();if(!acc||acc.free<amount)return fail('Hisob mavjud emas',409)}
+ const method=JSON.stringify({symbol,name:quote.name||symbol,qty,usd:quote.p,source:quote.source,at:quote.at})
  const delta=side==='buy'?-amount:amount
  const res=await q(`INSERT OR IGNORE INTO requests(nonce,uid,kind,method,delta,rate,unit,amount,status,created)
  SELECT ?,uid,?,?,?,?,'UZS',?,'pending',? FROM accounts
@@ -92,7 +129,7 @@ function describe(rows){
 
  if(x.kind==='buy'||x.kind==='sell'){
  const t=JSON.parse(x.method)
- x.method=t.symbol+' · '+(t.qty/scale).toFixed(8)+' × $'+t.usd+' · '+t.source
+ x.method=(t.name||t.symbol)+' · '+(t.name&&t.name!==t.symbol?t.symbol+' · ':'')+(t.qty/scale).toFixed(8)+' × $'+t.usd+' · '+t.source
  x.trade=t
  }
  return x
@@ -202,6 +239,7 @@ export default {async fetch(req,env){
  }
  const fields='id,uid,kind,method,delta,rate,unit,amount,status,created,finished,note';
  const me=user?await q('SELECT uid FROM profiles WHERE name=? AND uid NOT IN (SELECT uid FROM locked_users)',user).first():null;
+ if(op==='dex'&&me)return reply(await dex(q,me.uid))
  if(op==='market'&&me){
  const market=await prices(q)
  const account=await q('SELECT * FROM accounts WHERE uid=?',me.uid).first()
