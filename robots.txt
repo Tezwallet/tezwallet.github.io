@@ -1,2 +1,3 @@
 User-agent: *
 Allow: /
+Sitemap: https://tezwallet.github.io/sitemap.xml
