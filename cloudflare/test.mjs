@@ -18,7 +18,7 @@ const code=env.ADMIN_CODE
 const page=async (path,headers={})=>worker.fetch(new Request('https://localhost'+path,{headers}),env)
 assert.equal((await page('/admin')).status,403)
 assert.equal((await page('/')).status,403)
-assert.match(await get('/'),/<h1>Tezwallet/)
+assert.match(await get('/'),/<h1>TezWallet/)
 assert.match(await get('/admin'),/const setup=false/)
 await call('admin',{code:crypto.randomUUID()},403)
 await call('admin',{code,setup:true},403)

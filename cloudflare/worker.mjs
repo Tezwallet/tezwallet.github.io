@@ -159,11 +159,16 @@ export default {async fetch(req,env){
  }else{
  name=String(b.name||'').trim().toLowerCase();
  if(!name.includes('@'))name=name.replace(/[ ()-]/g,'').replace(/^\+/,'');
- if(op==='login'&&/^[1-9][0-9]{0,9}$/.test(name))name=(await q('SELECT name FROM profiles WHERE uid=?',Number(name)).first())?.name||'missing@example.invalid'
+ const byId=op==='login'&&/^[1-9][0-9]{0,5}$/.test(name);
+ if(byId)name=(await q('SELECT name FROM profiles WHERE uid=?',Number(name)).first())?.name||'missing@example.invalid'
  const display=String(b.display||'').trim();if(/(?:\d[ -]*){12,}/.test(display))return fail('Ismni kiriting');
- if(!/^[a-z0-9_]{2,20}@example\.invalid$/.test(name))return fail('test14@example.invalid kabi namuna email ishlating.');
+
  if(op==='register'&&(!display||display.length>45||!/^[\p{L}\p{M} .’‘ʻʼ'-]+$/u.test(display)))return fail('Ismni kiriting');
- if(!(/^(?:[0-9]{7,15}|[^@\s]+@[^@\s]+\.[^@\s]+)$/.test(name)&&name.length<=120)||typeof b.password!=='string'||b.password.length<12||b.password.length>100)return fail("Telefon yoki email va 12–100 belgili parol kiriting");
+ if((!byId&&name.endsWith('@alias.invalid'))||!(/^(?:[0-9]{7,15}|[^@\s]+@[^@\s]+\.[^@\s]+)$/.test(name)&&name.length<=120)||typeof b.password!=='string'||b.password.length<12||b.password.length>100)return fail("Telefon yoki email va 12–100 belgili parol kiriting");
+ if(!byId&&!/^[a-z0-9_]{2,20}@example\.invalid$/.test(name)){
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('tw:contact:'+name))
+  name=(name.includes('@')?'email':'phone')+'-'+Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('')+'@alias.invalid'
+ }
  const row=await q('SELECT * FROM profiles WHERE name=?',name).first(),salt=row?.salt||crypto.randomUUID(),h=await hash(b.password,salt);
  if(op==='register'){
  if(row)return fail('Login band');
@@ -208,7 +213,7 @@ export default {async fetch(req,env){
   if(!me)return reply({me:null});
   const account=await q('SELECT * FROM accounts WHERE uid=?',me.uid).first();
   const items=(await q('SELECT '+fields+' FROM requests WHERE uid=? ORDER BY id DESC',me.uid).all()).results;
-  return reply({me:account,items:describe(items),cfg,rev})
+  return reply({me:account,method:user.startsWith('phone-')?'Phone':user.startsWith('email-')?'Email':'ID',items:describe(items),cfg,rev})
  }
  if(op==='overview'&&admin){
   return reply({cfg,rev,users:(await q('SELECT *,uid IN (SELECT uid FROM locked_users) AS blocked FROM accounts ORDER BY uid DESC').all()).results,
