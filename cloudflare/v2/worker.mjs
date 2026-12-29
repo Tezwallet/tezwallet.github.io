@@ -52,7 +52,7 @@ const dexKey=/^dex:(solana|base|eth|bsc):[a-zA-Z0-9]{25,65}$/
 async function dex(q,uid){
  const now=Date.now(),id='dex-'+crypto.randomUUID()
  const cached=await q("SELECT * FROM market_snap WHERE id LIKE 'dex-%' ORDER BY created DESC LIMIT 1").first()
- const holdings=(await q("SELECT DISTINCT symbol FROM holdings WHERE total>0 AND symbol LIKE 'dex:%'").all()).results.map(x=>x.symbol).filter(k=>dexKey.test(k))
+ const holdings=uid===null?[]:(await q("SELECT DISTINCT symbol FROM holdings WHERE total>0 AND symbol LIKE 'dex:%'").all()).results.map(x=>x.symbol).filter(k=>dexKey.test(k))
  const prior=cached?JSON.parse(cached.data):{}
  if(cached&&now-cached.created<60000&&holdings.every(k=>prior[k]))return {quotes:prior,id:cached.id,created:cached.created}
  const pools=new Map(),quotes={}
@@ -192,6 +192,14 @@ export default {async fetch(req,env){
  if(!env.DB)return locked('DB ulanishi topilmadi',503)
  try{await setup(env.DB)}catch{return locked('DB sozlamasini tekshiring',503)}
  if(req.method==='GET'||req.method==='HEAD'){
+ if(url.pathname==='/market' && req.method==='GET'){
+  const q=(sql,...args)=>args.length?env.DB.prepare(sql).bind(...args):env.DB.prepare(sql)
+  const data=await dex(q,null)
+  const all=Object.values(data.quotes)
+  const list=all.filter(x=>x.change>=100&&x.change<=10000).sort((a,b)=>b.change-a.change)
+  const rows=list.map(x=>'<article><b>'+x.name+' · '+x.net+'</b> <strong>+'+x.change.toFixed(2)+'%</strong><br>$'+x.p+' · '+x.source+'<small>'+x.addr+'</small></article>').join('')
+  return locked(`<!doctype html><html lang="uz"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TezWallet V2 · DEX</title><style>body{font:15px system-ui;background:#101117;color:#eee;margin:auto;max-width:600px;padding:18px}a,h2{color:#ffda79}strong{float:right;color:#85e8ca}article{padding:16px;background:#191b23;border:1px solid #363740;border-radius:18px;margin:10px 0;line-height:1.65}small{display:block;overflow-wrap:anywhere;color:#aeb4c3}</style><a href="/v2/">← TezWallet V2</a><h2>DEX va memkoinlar</h2><p>24 soat · +100% – 10 000%</p><p>Kuzatilgan juftliklar · ${all.length} &nbsp; Mos kelganlar · ${list.length}</p><small>${all.some(x=>x.old)?'Saqlangan eski narxlar · ':''}${new Date(data.created).toISOString()} · UTC</small><p><a href="/v2/market">Yangilash</a></p>${rows||(all.length?'Mos juftlik topilmadi.':'Ma’lumot olinmadi.')}</html>`)
+ }
  if(['/admin','/admin/','/admin.html'].includes(url.pathname)){
  const token=req.headers.get('cookie')?.match(/(?:^|; *)__Host-tw2owner=([a-f0-9-]+)/)?.[1]||''
  const ok=await env.DB.prepare("SELECT id FROM tickets WHERE id=? AND name='@' AND expires>?").bind(token,Date.now()).first()
