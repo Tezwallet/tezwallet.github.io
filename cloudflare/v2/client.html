@@ -139,7 +139,7 @@ nav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:50%;tra
 nav button{background:none;border:0;border-radius:15px;color:#bcbec9;font-weight:650;font-size:12px;display:grid;justify-items:center;gap:4px;padding:8px 0}nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 .flex{display:flex;align-items:center;justify-content:space-between;gap:8px}.flex>*{min-width:0}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.pair .btn{padding:13px 4px}.small{line-height:1.5}.tx,.asset{border:0;border-bottom:1px solid #30323b;padding:13px 0;background:none;color:inherit;text-align:left;width:100%;overflow-wrap:anywhere}.asset:hover{color:#ffdc79}.asset:last-child,.tx:last-child{border:0}.right{text-align:right}.asset b{display:block}.asset .small{font-size:11px}.asset .coinicon{flex-shrink:0}.ok{color:#8de4cc}.wait{color:#ffda7c}.reject{color:#ff8c99}.scroll{display:flex;overflow:auto;gap:6px;margin:12px 0}.scroll button{white-space:nowrap;padding:9px 12px}.tagline2{color:#bdbec6;font-size:12px}.card h2{font-size:17px}.modal{max-height:89dvh;overflow:auto}.modalhead{position:static}.modalbg{background:#000a}.stat b{overflow-wrap:anywhere;text-align:right}
 @media(max-width:720px){.wrap{padding-inline:12px}.grid{gap:12px}.demo-stats{margin-bottom:12px}.demo-stat{border-radius:15px}.demo-stat .k{font-size:10px}.demo-stat .v{font-size:clamp(16px,4.7vw,23px)}.demo-stat .hint{font-size:9px}.card{padding:14px}.stat{padding:12px 0}.actions .btn:last-child{font-size:11px!important}.demo-label{letter-spacing:.3px}.actions{gap:5px}}
-</style></head>
+</style><link rel="manifest" href="/v2/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" href="/v2/icon180.png"><meta name="apple-mobile-web-app-capable" content="yes"><style>.installApp{margin:14px auto 0;display:block;border:none;background:transparent;color:#ffde87;font:inherit;font-weight:650;padding:8px}.installApp[hidden]{display:none}</style></head>
 <body><main class="wrap">
 <header class="top"><div class="brand"><div class="logo">T</div><div>TezWallet <span class="tag">VIRTUAL WALLET · V2</span></div></div><select class="lang" id="lang"><option value="uz">O‘zbekcha</option><option value="ru">Русский</option><option value="en">English</option><option value="kk">Қазақша</option><option value="tg">Тоҷикӣ</option><option value="ky">Кыргызча</option></select></header>
 
@@ -150,8 +150,8 @@ nav button{background:none;border:0;border-radius:15px;color:#bcbec9;font-weight
  <label class="field" data-i="identity">Telefon yoki elektron pochta</label><input class="input" id="identity" placeholder="Telefon, email yoki mavjud ID">
  <label class="field" data-i="password">Parol</label><input class="input" id="password" type="password" placeholder="Kamida 12 ta belgi">
  <button class="btn full" id="authBtn" data-i="login">Kirish</button><div id="authMsg" class="small" style="margin-top:12px"></div>
- <div class="notice" data-i="notice">Virtual hamyon simulyatori. Haqiqiy pul yubormang. So‘rovlarni admin tekshiradi.</div>
-</section>
+ <div class="notice" data-i="notice">Virtual hamyon simulyatori. To‘lovni admin tekshiradi.</div>
+<button type="button" class="installApp" onclick="installApp()">↓ Ilovani o‘rnatish</button></section>
 
 <section id="appView" class="hidden"><section id="home"><button id="chatNotice" class="btn full hidden" onclick="talk(state.me.uid)">Admin sizga xabar yubordi · Ochish</button>
 
@@ -186,7 +186,7 @@ nav button{background:none;border:0;border-radius:15px;color:#bcbec9;font-weight
 </section>
 <section id="profile" class="hidden"><div class="sectionhead"><h2>Profil</h2></div>
 <div class="card"><div class="stat"><span>Ism</span><b id="myName"></b></div><div class="stat"><span>ID</span><b id="myId"></b></div><div class="stat"><span data-i="loginMethod"></span><b id="methodLabel"></b></div><div class="stat"><span>Band qilingan</span><b id="held"></b></div>
-<button class="btn secondary full" data-modal="support" data-i="support"></button><button class="btn full" id="logout" data-i="logout"></button></div></section>
+<button class="btn secondary full" data-modal="support" data-i="support"></button><button type="button" class="installApp" onclick="installApp()">↓ Ilovani o‘rnatish</button><button class="btn full" id="logout" data-i="logout"></button></div></section>
 <nav id="nav" aria-label="Menyu"></nav>
 </section>
 
@@ -214,7 +214,7 @@ nav button{background:none;border:0;border-radius:15px;color:#bcbec9;font-weight
 #chatError{color:#ff9c99}#thread small{font-size:11px;color:#c8c6bd}
 </style>
 <dialog id="thread"><div class="bar"><strong id="chatTitle"></strong><button id="exitChat">Yopish</button></div>
-<small>Virtual hisob · Parol yoki karta ma’lumotlarini yubormang.</small>
+<small>Virtual hisob · Maxfiy ma’lumot yubormang.</small>
 <div id="conversation"></div><div id="chatError" role="alert"></div>
 <textarea rows="2" id="draft" placeholder="Xabar yozing…" maxlength="600"></textarea>
 <div class="bar"><button id="clearThread" hidden>Chatni o‘chirish</button><button id="cancelEdit" hidden>Bekor qilish</button><button id="chatSend">Yuborish</button></div></dialog>
@@ -282,7 +282,7 @@ const getRate=()=>state.cfg.rate;
 const moneyTx=t=>{const c=t.currency||'USD';return c==='UZS'?Number(t.amount||0).toLocaleString('en-US',{maximumFractionDigits:0})+' so‘m':money(t.amount)};
 const usdValue=(n,c)=>c==='UZS'?Number(n)/getRate():Number(n);
 const words={
-uz:{tagline:'Raqamli aktivlar uchun virtual hamyon',login:'Kirish',register:'Ro‘yxatdan o‘tish',name:'Ism',identity:'Telefon yoki elektron pochta',password:'Parol',notice:'Virtual hamyon simulyatori. Haqiqiy pul yubormang. So‘rovlarni admin tekshiradi.',balance:'Virtual balans',virtual:'Virtual hisob',deposit:'＋ Depozit',withdraw:'↗ Yechish',support:'ADMIN bilan bog‘lanish',account:'Hisob ma’lumotlari',accountType:'Hisob turi',currency:'Valyuta',status:'Holat',active:'Faol',user:'Foydalanuvchi',market:'Bozor narxlari',recent:'So‘nggi amaliyotlar',all:'Barchasi',settings:'Hisob sozlamalari',loginMethod:'Kirish usuli',admin:'Admin panel',logout:'Chiqish',adminTitle:'Admin panel · virtual hisob boshqaruvi',wallet:'Hamyon',adminNotice:'Bu panelda tanlangan foydalanuvchining virtual balansini oshirish yoki kamaytirish mumkin. Har bir o‘zgarish foydalanuvchi va admin tarixida qayd etiladi.',selectUser:'Foydalanuvchi',amount:'Balansga qo‘shish yoki ayirish (USD)',note:'Izoh',add:'＋ Balans qo‘shish',subtract:'− Balans ayirish',allTransactions:'Amaliyotlar tarixi',welcome:'Xush kelibsiz',noTx:'Hozircha amaliyot yo‘q',loading:'Yuklanmoqda…',priceError:'Narxlar vaqtincha yuklanmadi',wrong:'Login yoki parol noto‘g‘ri.',fill:'Telefon/email va kamida 6 belgili parol kiriting.',needName:'Ismingizni kiriting.',exists:'Bu login bilan hisob mavjud.',created:'Hisob yaratildi',pending:'Kutilmoqda',send:'Virtual so‘rov yuborish',amountLabel:'Summa (USD)',optional:'Izoh (ixtiyoriy)',supportText:'Savol yoki yordam uchun administrator bilan Telegram orqali bog‘laning.',adminPin:'Lokal admin PIN kodini kiriting:',pinWrong:'PIN noto‘g‘ri',noUsers:'Foydalanuvchi yo‘q',noBalance:'Virtual balans yetarli emas',invalidAmount:'Musbat summa kiriting',requestAdded:'So‘rovingiz yuborildi. Admin bilan bog‘laning.',localOnly:'So‘rov admin tekshiruvidan keyin ko‘rib chiqiladi.'},
+uz:{tagline:'Raqamli aktivlar uchun virtual hamyon',login:'Kirish',register:'Ro‘yxatdan o‘tish',name:'Ism',identity:'Telefon yoki elektron pochta',password:'Parol',notice:'Virtual hamyon simulyatori. To‘lovni admin tekshiradi.',balance:'Virtual balans',virtual:'Virtual hisob',deposit:'＋ Depozit',withdraw:'↗ Yechish',support:'ADMIN bilan bog‘lanish',account:'Hisob ma’lumotlari',accountType:'Hisob turi',currency:'Valyuta',status:'Holat',active:'Faol',user:'Foydalanuvchi',market:'Bozor narxlari',recent:'So‘nggi amaliyotlar',all:'Barchasi',settings:'Hisob sozlamalari',loginMethod:'Kirish usuli',admin:'Admin panel',logout:'Chiqish',adminTitle:'Admin panel · virtual hisob boshqaruvi',wallet:'Hamyon',adminNotice:'Bu panelda tanlangan foydalanuvchining virtual balansini oshirish yoki kamaytirish mumkin. Har bir o‘zgarish foydalanuvchi va admin tarixida qayd etiladi.',selectUser:'Foydalanuvchi',amount:'Balansga qo‘shish yoki ayirish (USD)',note:'Izoh',add:'＋ Balans qo‘shish',subtract:'− Balans ayirish',allTransactions:'Amaliyotlar tarixi',welcome:'Xush kelibsiz',noTx:'Hozircha amaliyot yo‘q',loading:'Yuklanmoqda…',priceError:'Narxlar vaqtincha yuklanmadi',wrong:'Login yoki parol noto‘g‘ri.',fill:'Telefon/email va kamida 6 belgili parol kiriting.',needName:'Ismingizni kiriting.',exists:'Bu login bilan hisob mavjud.',created:'Hisob yaratildi',pending:'Kutilmoqda',send:'Virtual so‘rov yuborish',amountLabel:'Summa (USD)',optional:'Izoh (ixtiyoriy)',supportText:'Savol yoki yordam uchun administrator bilan Telegram orqali bog‘laning.',adminPin:'Lokal admin PIN kodini kiriting:',pinWrong:'PIN noto‘g‘ri',noUsers:'Foydalanuvchi yo‘q',noBalance:'Virtual balans yetarli emas',invalidAmount:'Musbat summa kiriting',requestAdded:'So‘rovingiz yuborildi. Admin bilan bog‘laning.',localOnly:'So‘rov admin tekshiruvidan keyin ko‘rib chiqiladi.'},
 ru:{tagline:'Виртуальный кошелёк цифровых активов',login:'Войти',register:'Регистрация',name:'Имя',identity:'Телефон или электронная почта',password:'Пароль',notice:'Это симулятор виртуального кошелька. Реальные деньги и криптоактивы не принимаются.',balance:'Виртуальный баланс',virtual:'Виртуальный счёт',deposit:'＋ Пополнить',withdraw:'↗ Вывести',support:'Поддержка',account:'Данные счёта',accountType:'Тип счёта',currency:'Валюта',status:'Статус',active:'Активен',user:'Пользователь',market:'Рыночные цены',recent:'Последние операции',all:'Все',settings:'Настройки счёта',loginMethod:'Способ входа',admin:'Админ-панель',logout:'Выйти',adminTitle:'Админ-панель · локальный тест',wallet:'Кошелёк',adminNotice:'Панель влияет только на тестовые аккаунты в этом браузере. Для управления реальными пользователями нужен серверный backend.',selectUser:'Пользователь',amount:'Добавить или списать баланс (USD)',note:'Комментарий',add:'＋ Добавить баланс',subtract:'− Списать баланс',allTransactions:'История операций',welcome:'Добро пожаловать',noTx:'Операций пока нет',loading:'Загрузка…',priceError:'Цены временно недоступны',wrong:'Неверный логин или пароль.',fill:'Введите телефон/email и пароль от 6 символов.',needName:'Введите имя.',exists:'Аккаунт с таким логином уже существует.',created:'Аккаунт создан',pending:'Ожидает',send:'Отправить виртуальный запрос',amountLabel:'Сумма (USD)',optional:'Комментарий (необязательно)',supportText:'Настройте Telegram username для поддержки.',adminPin:'Введите локальный PIN администратора:',pinWrong:'Неверный PIN',noUsers:'Нет пользователей',noBalance:'Недостаточно виртуального баланса',invalidAmount:'Введите положительную сумму',requestAdded:'Виртуальный запрос добавлен в историю. Баланс не меняется автоматически.',localOnly:'Хранится только в этом браузере. Это не платёж.'},
 en:{tagline:'A virtual wallet for digital assets',login:'Log in',register:'Create account',name:'Name',identity:'Phone or email',password:'Password',notice:'This is a virtual wallet simulator. No real money or crypto is accepted.',balance:'Virtual balance',virtual:'Virtual account',deposit:'＋ Deposit',withdraw:'↗ Withdraw',support:'ADMIN bilan bog‘lanish',account:'Account details',accountType:'Account type',currency:'Currency',status:'Status',active:'Active',user:'User',market:'Market prices',recent:'Recent activity',all:'View all',settings:'Account settings',loginMethod:'Login method',admin:'Admin panel',logout:'Log out',adminTitle:'Admin panel · local test',wallet:'Wallet',adminNotice:'This admin panel affects test accounts in this browser only. A secure server backend is required to manage real users.',selectUser:'User',amount:'Add or subtract balance (USD)',note:'Note',add:'＋ Add balance',subtract:'− Subtract balance',allTransactions:'Transaction history',welcome:'Welcome',noTx:'No activity yet',loading:'Loading…',priceError:'Prices are temporarily unavailable',wrong:'Incorrect login or password.',fill:'Enter phone/email and a password of at least 6 characters.',needName:'Enter your name.',exists:'An account with this login already exists.',created:'Account created',pending:'Pending',send:'Send virtual request',amountLabel:'Amount (USD)',optional:'Note (optional)',supportText:'Set your Telegram support username in the source code.',adminPin:'Enter local admin PIN:',pinWrong:'Incorrect PIN',noUsers:'No users',noBalance:'Insufficient virtual balance',invalidAmount:'Enter a positive amount',requestAdded:'Virtual request added to history. Balance does not change automatically.',localOnly:'Stored only in this browser. Not a payment.'},
 kk:{tagline:'Цифрлық активтерге арналған виртуалды әмиян',login:'Кіру',register:'Тіркелу',name:'Аты',identity:'Телефон немесе email',password:'Құпиясөз',notice:'Бұл виртуалды әмиян симуляторы. Нақты ақша немесе криптоактив қабылданбайды.',balance:'Виртуалды баланс',virtual:'Виртуалды шот',deposit:'＋ Толықтыру',withdraw:'↗ Шығару',support:'Қолдау',account:'Шот мәліметтері',accountType:'Шот түрі',currency:'Валюта',status:'Күйі',active:'Белсенді',user:'Пайдаланушы',market:'Нарық бағалары',recent:'Соңғы әрекеттер',all:'Барлығы',settings:'Шот баптаулары',loginMethod:'Кіру тәсілі',admin:'Әкімші панелі',logout:'Шығу',adminTitle:'Әкімші панелі · жергілікті тест',wallet:'Әмиян',adminNotice:'Бұл панель тек осы браузердегі тест аккаунттарына әсер етеді. Нақты пайдаланушыларды басқару үшін сервер қажет.',selectUser:'Пайдаланушы',amount:'Балансты қосу немесе алу (USD)',note:'Ескертпе',add:'＋ Баланс қосу',subtract:'− Баланс алу',allTransactions:'Әрекеттер тарихы'},
@@ -486,8 +486,8 @@ function openModal(type){
    $('payCard').classList.add('active');$('payCrypto').classList.remove('active');
 
    const list=virtualCards()
-   if(!list.length){details.innerHTML='<div class=notice>Virtual kartalar mavjud emas</div>';return}choice=0;details.innerHTML=`<div class="notice">Virtual kartalar · Simulyator</div>
-    ${list.map((c,i)=>`<div class="stat"><span class="muted">${esc(c.brand)}</span><b style="font-variant-numeric:tabular-nums">${fmt(c.num)}</b></div><div class="small">Karta egasi: ${esc(c.owner)}</div><button type="button" class="btn secondary full" id="copy${i}">${esc(c.brand)} raqamini nusxalash</button>`).join('')}
+   if(!list.length){details.innerHTML='<div class=notice>Virtual kartalar mavjud emas</div>';return}choice=0;details.innerHTML=`<div class="notice">Virtual kartalar · Haqiqiy pul yubormang.</div>
+    ${list.map((c,i)=>`<div class="stat"><span class="muted">${esc(c.brand)}</span><b style="font-variant-numeric:tabular-nums">${fmt(c.num)}</b></div><button type="button" class="btn secondary full" id="copy${i}">${esc(c.brand)} raqamini nusxalash</button>`).join('')}
     <label class="field">To‘lov valyutasi</label><select class="input" id="reqCurrency"><option value="USD">USD ($)</option><option value="UZS">So‘m (UZS)</option></select>
     <label class="field">Summa</label><input class="input" id="reqAmount" type="number" min="1" step="any" placeholder="100">
     <div class="notice" id="reqConversion">${'1 USD = '+getRate().toLocaleString('en-US')} UZS · summa ekvivalenti shu yerda chiqadi.</div>
@@ -499,7 +499,7 @@ function openModal(type){
    $('payCrypto').classList.add('active');$('payCard').classList.remove('active');
    const nets=['TRC20','BEP20'].filter(n=>state.cfg[n==='TRC20'?'trc':'bep'])
    if(!nets.length){details.innerHTML='<div class="notice">Kripto usullari o‘chirilgan</div>';return}
-   details.innerHTML=`<div class="notice">Virtual kripto hamyon · Simulyator</div>
+   details.innerHTML=`<div class="notice">Virtual kripto hamyon · Haqiqiy kripto yubormang.</div>
     <label class="field">Virtual USDT tarmog‘i</label><select id="net" class="input">${nets.map(n=>'<option>'+n+'</option>').join('')}</select>
     <label class="field">To‘lov valyutasi</label><select class="input" id="reqCurrency"><option value="USD">USD ($)</option><option value="UZS">So‘m (UZS)</option></select>
     <label class="field">Summa</label><input class="input" id="reqAmount" type="number" min="1" step="any" placeholder="100">
@@ -543,4 +543,24 @@ refresh().catch(e=>$('authMsg').textContent=e.message);
 setInterval(()=>{if(state.me&&!document.hidden&&$('modalBg').classList.contains('hidden'))refresh().catch(()=>{})},10000);
 
 applyLang();
-</script></body></html>
+</script><script>
+let promptInstall
+const installHint=()=>document.getElementById('installHint')
+function alreadyInstalled(){return window.matchMedia('(display-mode: standalone)').matches||navigator.standalone}
+function updateInstall(){
+ document.querySelectorAll('.installApp').forEach(b=>b.hidden=alreadyInstalled())
+}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstall=e;updateInstall()})
+window.addEventListener('appinstalled',()=>{promptInstall=null;document.querySelectorAll('.installApp').forEach(b=>b.hidden=true)})
+async function installApp(){
+ if(promptInstall){
+  const event=promptInstall;promptInstall=null
+  try{await event.prompt();await event.userChoice;return}catch{}
+ }
+ const info= /iPad|iPhone|iPod/.test(navigator.userAgent)?'Safari → Ulashish → Bosh ekranga qo‘shish':'Havolani Chrome’da oching. ⋮ → Bosh ekranga qo‘shish → O‘rnatish.'
+ alert(info)
+}
+updateInstall()
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/v2/sw.js',{scope:'/v2/'}).catch(()=>{})
+</script>
+</body></html>

@@ -118,7 +118,7 @@ await call('config',{rev,cfg:{...cfg,cards}},status)
 cookie=client
 }
 const startCards=(await call('state')).cfg.cards
-assert.equal(startCards[0][2],"Virtual karta")
+assert.equal(startCards[0].length,2)
 assert.equal(startCards.length,2)
 assert.equal(startCards[0][1],'0000000000010014')
 const request={...withdraw(),kind:'deposit',rail:'card',choice:1}
@@ -126,6 +126,7 @@ await call('send',request)
 await review()
 await config([['Uzcard','0000123456789012','Ali']],0)
 const state=await call('state')
+assert.equal(state.cfg.cards[0].length,2)
 assert.equal(state.cfg.cards[0][1],'0000123456789012')
 assert.match(state.items[0].method,/VISA/)
 await call('send',{...request,choice:0,nonce:crypto.randomUUID()},409)
@@ -182,3 +183,18 @@ cookie=''
 await call('login',{name:'2',password})
 assert.equal((await call('state')).me.uid,2)
 console.log('PASS user isolation, lock, admin code change and ID login')
+
+cookie=''
+await call('admin',{code:pin})
+const settings=await call('overview')
+const longText='sinov matni. '.repeat(250).trim()
+const storeNote=(text,status)=>call('config',{rev:settings.rev,cfg:{...settings.cfg,cards:[['HUMO','0000000012345678',text]]}},status)
+await storeNote(longText+' ortiqcha',400)
+await storeNote(longText,200)
+assert.equal((await call('overview')).cfg.cards[0][2],longText)
+cookie=client
+assert.equal((await call('state')).cfg.cards[0].length,2)
+assert.equal((await call('market')).cfg.cards[0].length,2)
+assert.equal(JSON.parse(await get('/manifest.webmanifest')).start_url,'/v2/')
+assert.match(await get('/sw.js'),/v2/)
+console.log('PASS 500 words, admin-only, manifest and service worker')

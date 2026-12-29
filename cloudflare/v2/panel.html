@@ -84,7 +84,7 @@ article h1{letter-spacing:-.04em;font-weight:780;font-size:clamp(25px,7vw,39px);
 #chatError{color:#ff9c99}#thread small{font-size:11px;color:#c8c6bd}
 </style>
 <dialog id="thread"><div class="bar"><strong id="chatTitle"></strong><button id="exitChat">Yopish</button></div>
-<small>Virtual hisob · Parol yoki karta ma’lumotlarini yubormang.</small>
+<small>Virtual hisob · Maxfiy ma’lumot yubormang.</small>
 <div id="conversation"></div><div id="chatError" role="alert"></div>
 <textarea rows="2" id="draft" placeholder="Xabar yozing…" maxlength="600"></textarea>
 <div class="bar"><button id="clearThread" hidden>Chatni o‘chirish</button><button id="cancelEdit" hidden>Bekor qilish</button><button id="chatSend">Yuborish</button></div></dialog>
@@ -265,18 +265,18 @@ function sampleNumber(brand,digits){
 }
 
 function cardsPanel(){
- return '<section><h2>Virtual kartalar</h2><p>16 xonali virtual raqam 0000 bilan boshlanadi. Qolgan 12 raqamni o‘zingiz tanlang.</p>'+cfg.cards.map(([t,n,name],i)=>'<div class="line"><b>'+esc(t)+' · '+esc(sampleNumber(t,n))+'</b><p>'+esc(name||'')+'</p><div class="walletActions"><button onclick="manageCard('+i+')">Tahrirlash</button><button class="danger" onclick="manageCard('+i+',true)">Olib tashlash</button></div></div>').join('')+(cfg.cards.length<8?'<button class="primary wide" onclick="manageCard()">＋ Karta qo‘shish</button>':'')+'</section>'
+ return '<section><h2>Virtual kartalar</h2><p>16 xonali virtual raqam 0000 bilan boshlanadi. Qolgan 12 raqamni o‘zingiz tanlang.</p>'+cfg.cards.map(([t,n,name],i)=>'<div class="line"><b>'+esc(t)+' · '+esc(sampleNumber(t,n))+'</b><details style="overflow-wrap:anywhere"><summary>Shaxsiy izoh</summary><p style="white-space:pre-wrap">'+esc(name||'')+'</p></details><div class="walletActions"><button onclick="manageCard('+i+')">Tahrirlash</button><button class="danger" onclick="manageCard('+i+',true)">Olib tashlash</button></div></div>').join('')+(cfg.cards.length<8?'<button class="primary wide" onclick="manageCard()">＋ Karta qo‘shish</button>':'')+'</section>'
 }
 function manageCard(i=cfg.cards.length,remove=false){
  const cards=cfg.cards.slice(),[t,n,name]=cards[i]||['HUMO','','']
- box(remove?'Kartani olib tashlash':n?'Kartani tahrirlash':'Karta qo‘shish',remove?'<p>'+esc(t)+' · '+esc(sampleNumber(t,n))+' ro‘yxatdan olinsinmi?</p>':'<label>Virtual karta turi<select name="brand">'+types.map(a=>'<option '+(a===t?'selected':'')+'>'+a+'</option>').join('')+'</select></label><label>Virtual karta raqami · 16 xona<input name="digits" placeholder="0000 1234 5678 9012" autocomplete="off" inputmode="numeric" required maxlength="32" value="'+esc(sampleNumber(t,n))+'"></label><p class="gold" id="samplePreview"></p><label>Karta egasi · ixtiyoriy<input name="holder" maxlength="48" value="'+esc(name)+'"></label>',async d=>{
+ box(remove?'Kartani olib tashlash':n?'Kartani tahrirlash':'Karta qo‘shish',remove?'<p>'+esc(t)+' · '+esc(sampleNumber(t,n))+' ro‘yxatdan olinsinmi?</p>':'<label>Virtual karta turi<select name="brand">'+types.map(a=>'<option '+(a===t?'selected':'')+'>'+a+'</option>').join('')+'</select></label><label>Virtual karta raqami · 16 xona<input name="digits" placeholder="0000 1234 5678 9012" autocomplete="off" inputmode="numeric" required maxlength="32" value="'+esc(sampleNumber(t,n))+'"></label><p class="gold" id="samplePreview"></p><label>Karta egasi · shaxsiy izoh<textarea name="holder" rows="6" maxlength="20000" style="width:100%;background:#10131b;color:white;padding:12px;border:1px solid #53525e;border-radius:14px;resize:vertical;font:inherit">'+esc(name)+'</textarea><small id="wordCount"></small><small>Faqat admin ko‘radi</small></label>',async d=>{
  if(remove)cards.splice(i,1)
  else{
  d.digits=d.digits.replace(/[\s-]/g,'')
  if(!/^0000[0-9]{12}$/.test(d.digits))throw Error('0000 bilan boshlanadigan 16 xonali virtual raqam kiriting.')
  if(cards.some(([a,b],j)=>j!==i&&b===d.digits))throw Error('Bu karta avval qo‘shilgan')
  const holder=d.holder.trim()
- if(!/^[\p{L}\p{M} .’‘ʻʼ'-]*$/u.test(holder))throw Error('Ismni harflarda yozing')
+ if((holder.match(/\S+/gu)||[]).length>500)throw Error('500 so‘zdan oshirmang')
  cards[i]=[d.brand,d.digits,holder]
  }
  await api('config',{rev,cfg:{...cfg,cards}})
@@ -284,6 +284,12 @@ function manageCard(i=cfg.cards.length,remove=false){
  },remove?'Olib tashlash':'Saqlash')
  if(!remove){
  const f=$('form').elements
+ f.holder.oninput=()=>{
+  const n=(f.holder.value.match(/\S+/gu)||[]).length
+  $('wordCount').textContent=n+' / 500 so‘z · '
+  f.holder.setCustomValidity(n>500?'500 so‘zdan oshirmang':'')
+ }
+ f.holder.oninput()
  const refreshNumber=()=>{
  const v=f.digits.value.replace(/[\s-]/g,'')
  $('samplePreview').textContent=!v?'0000 bilan boshlang':/^0000[0-9]{12}$/.test(v)?sampleNumber(f.brand.value,v):!/^0{1,3}$|^0000[0-9]*$/.test(v)?'Faqat 0000 bilan boshlanadigan virtual raqam kiriting':v.length+' / 16'
