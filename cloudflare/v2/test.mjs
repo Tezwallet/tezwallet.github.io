@@ -1,0 +1,184 @@
+import {DatabaseSync} from 'node:sqlite'
+import {readFileSync} from 'node:fs'
+const source=readFileSync(new URL('./worker.mjs',import.meta.url),'utf8').replace(/^import (\w+) from '(.*html)'/gm,(_,id,file)=>'const '+id+'='+JSON.stringify(readFileSync(new URL(file,import.meta.url),'utf8')))
+const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
+const db=new DatabaseSync(':memory:');
+const env={ADMIN_CODE:crypto.randomUUID(),DB:{batch(stmts){return Promise.resolve(stmts.map(s=>s.run()))},prepare(s){const stmt=db.prepare(s);let a=[];return {bind(...v){a=v;return this},first(){return stmt.get(...a)},all(){return {results:stmt.all(...a)}},run(){return {meta:stmt.run(...a)}}}}}}
+const ident={'Cf-Access-Authenticated-User-Email':'sample@example.invalid'}
+let cookie=''
+async function call(op,b={},status=200){
+const r=await worker.fetch(new Request('https://localhost/api/'+op,{method:'POST',headers:{...ident,Origin:'https://localhost','Content-Type':'application/json',cookie},body:JSON.stringify(b)}),env)
+const j=await r.json();if(r.status!==status)throw Error(op+JSON.stringify(j))
+if(r.headers.has('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0]
+return j
+}
+import assert from 'node:assert/strict'
+async function get(path){return (await worker.fetch(new Request('https://localhost'+path,{headers:{...ident,cookie}}),env)).text()}
+const code=env.ADMIN_CODE
+const page=async (path,headers={})=>worker.fetch(new Request('https://localhost'+path,{headers}),env)
+assert.equal((await page('/admin')).status,403)
+assert.equal((await page('/')).status,403)
+assert.match(await get('/'),/<h1>TezWallet/)
+assert.match(await get('/admin'),/const setup=false/)
+await call('admin',{code:crypto.randomUUID()},403)
+await call('admin',{code,setup:true},403)
+await call('admin',{code});const owner=cookie;cookie=''
+const forbidden=await worker.fetch(new Request('https://localhost/api/overview',{method:'POST',headers:{Origin:'https://localhost','Content-Type':'application/json',cookie:owner},body:'{}'}),env)
+assert.equal(forbidden.status,403)
+
+
+await call('register',{name:'sample@example.invalid',password:crypto.randomUUID(),display:'Example'})
+const client=cookie
+globalThis.fetch=async url=>Response.json(url.includes('gold-api')?{symbol:'XAU',price:4000,updatedAt:new Date().toISOString()}:{result:{XXBTZUSD:{c:['80000'],o:'81000'}}})
+const m=await call('market')
+const buy={symbol:'XAUUSD',side:'buy',amount:1000000,rev:0,nonce:crypto.randomUUID(),quote:m.id}
+const withdraw=()=>({kind:'withdraw',unit:'UZS',amount:'1000000',rev:0,uid:1,nonce:crypto.randomUUID()})
+await call('trade',buy,409)
+cookie=owner;
+await call('adjust',{...withdraw(),kind:'deposit'})
+cookie=client
+await call('trade',buy)
+assert.equal((await call('state')).me.held,1000000)
+await call('send',withdraw(),409)
+async function review(status='approved'){
+ cookie=owner;
+ const id=(await call('overview')).items[0].id
+ await call('review',{id,uid:1,status})
+ await call('review',{id,uid:1,status},409)
+ cookie=client
+}
+await review()
+const pos=async()=> (await call('market')).positions[0].available
+assert.equal(await pos(),2000000)
+const sell=()=>({...buy,side:'sell',units:2000000,nonce:crypto.randomUUID()})
+await call('trade',sell())
+await call('trade',sell(),409)
+assert.equal(await pos(),0)
+await review('rejected')
+assert.equal(await pos(),2000000)
+await call('trade',sell())
+await review()
+assert.equal(await pos(),0)
+assert.equal((await call('state')).me.balance,1000000)
+await call('send',withdraw())
+assert.equal((await call('state')).me.held,1000000)
+await review()
+assert.equal((await call('state')).me.balance,0)
+const pool='A'.repeat(40), coin='dex:solana:'+pool
+const mockFetch=globalThis.fetch
+globalThis.fetch=async url=>{
+ if(url.includes('dexscreener'))return Response.json({pairs:[{chainId:'base',pairAddress:'0x'+'1'.repeat(40),baseToken:{symbol:'DOG'},priceUsd:'0.1',priceChange:{h24:150}}]})
+ if(!url.includes('geckoterminal'))return mockFetch(url)
+ if(url.includes('ohlcv'))return Response.json({data:{attributes:{ohlcv_list:[[Math.floor(Date.now()/60000)*60-72*3600,0,0,0,0.25,500]]}}})
+ return Response.json({data:[{id:'solana_'+pool,attributes:{name:'MEME / SOL',address:pool,base_token_price_usd:'1',price_change_percentage:{h24:300},reserve_in_usd:'70000',pool_created_at:new Date(Date.now()-96*3600000).toISOString(),volume_usd:{h24:30000}}}]})
+}
+const dex=await call('dex')
+assert.equal(dex.quotes['dex:base:0x'+'1'.repeat(40)].change,150)
+assert.equal(dex.quotes[coin].change,300)
+assert.equal((await call('market')).quotes[coin],undefined)
+const dexOrder={...buy,symbol:coin,quote:dex.id,nonce:crypto.randomUUID()}
+assert.equal((await call('trade',dexOrder,409)).error,'Hisob mavjud emas')
+cookie=owner
+await call('adjust',{...withdraw(),kind:'deposit'})
+cookie=client
+await call('trade',dexOrder)
+assert.equal((await call('state')).me.held,1000000)
+await call('trade',{...buy,nonce:crypto.randomUUID()},409)
+await review('rejected')
+assert.equal((await call('state')).me.held,0)
+await call('trade',{...dexOrder,nonce:crypto.randomUUID()})
+await review()
+const position=async()=> (await call('market')).positions.find(x=>x.symbol===coin)
+assert.equal((await position()).available,8000000000)
+const sale={...dexOrder,side:'sell',units:8000000000,nonce:crypto.randomUUID()}
+await call('trade',{...sale,nonce:crypto.randomUUID(),sellBy:'UZS',amount:1000001},409)
+await call('trade',{...sale,nonce:crypto.randomUUID(),sellBy:'UZS',amount:250000})
+assert.equal((await position()).available,6000000000)
+await review('rejected')
+await call('trade',sale)
+assert.equal((await position()).available,0)
+await review()
+assert.equal((await position()).total,0)
+assert.equal((await call('state')).me.balance,1000000)
+cookie=owner
+await call('adjust',withdraw())
+cookie=client
+console.log('PASS DEX 24h, reserve, reject, approve, sell')
+
+console.log('PASS')
+await call('send',{...withdraw(),kind:'payment',rail:'virtual'})
+assert.equal((await call('state')).items[0].status,'pending')
+await review()
+assert.equal((await call('state')).me.balance,1000000)
+console.log('CARDLESS PASS')
+const config=async(cards,rev,status=200)=>{
+cookie=owner;
+const {cfg}=await call('overview')
+await call('config',{rev,cfg:{...cfg,cards}},status)
+cookie=client
+}
+const startCards=(await call('state')).cfg.cards
+assert.equal(startCards[0][2],"Virtual karta")
+assert.equal(startCards.length,2)
+assert.equal(startCards[0][1],'0000000000010014')
+const request={...withdraw(),kind:'deposit',rail:'card',choice:1}
+await call('send',request)
+await review()
+await config([['Uzcard','0000123456789012','Ali']],0)
+const state=await call('state')
+assert.equal(state.cfg.cards[0][1],'0000123456789012')
+assert.match(state.items[0].method,/VISA/)
+await call('send',{...request,choice:0,nonce:crypto.randomUUID()},409)
+await call('send',{...withdraw(),rev:1,rail:'card',brand:'HUMO',last4:'1122'})
+await review()
+assert.match((await call('state')).items[0].method,/1122/)
+await config([['Uzcard','1234567890123456']],1,400)
+await config([],1)
+assert.equal((await call('state')).cfg.cards.length,0)
+await call('send',{...withdraw(),rev:2,kind:'deposit',rail:'TRC20'})
+await review()
+console.log('PASS CARDS')
+cookie=owner
+const pref=(await call('overview')).cfg
+await call('config',{rev:2,cfg:{...pref,trc:false}})
+cookie=client
+await call('send',{...withdraw(),rev:3,kind:'deposit',rail:'TRC20'},409)
+cookie=owner
+await call('config',{rev:3,cfg:{...pref,trc:true}})
+const sent=(await call('ownerChat',{uid:1,action:'post',text:'salom'})).rows[0]
+cookie=client
+assert.equal((await call('chat',{action:'read'})).rows[0].body,'salom')
+await call('chat',{action:'edit',id:sent.id,text:'fake'},404)
+const answer=(await call('chat',{action:'post',text:'hello'})).rows[1]
+await call('chat',{action:'edit',id:answer.id,text:'hello!'})
+cookie=owner
+assert.equal((await call('ownerChat',{action:'read',uid:1})).rows[1].body,'hello!')
+await call('ownerChat',{action:'remove',uid:1,id:sent.id})
+
+cookie=''
+const password=crypto.randomUUID()
+await call('register',{name:'other@example.invalid',password,display:'Other'})
+assert.equal((await call('state')).items.length,0)
+assert.equal((await call('chat',{action:'read',uid:1})).rows.length,0)
+await call('ownerChat',{uid:1,action:'read'},403)
+await call('overview',{},403)
+await call('review',{id:1,uid:1,status:'approved'},403)
+cookie=owner
+await call('ownerChat',{action:'clear',uid:1,last:answer.id})
+assert.equal((await call('ownerChat',{action:'read',uid:1})).rows.length,0)
+console.log('PASS chat isolation, editing, deletion and network toggles')
+await call('profile',{uid:2,action:'lock'})
+cookie=''
+await call('login',{name:'2',password},403)
+cookie=owner
+await call('profile',{uid:2,action:'unlock'})
+const pin=crypto.randomUUID()
+await call('ownerChange',{old:code,pin})
+cookie=''
+await call('admin',{code},403)
+await call('admin',{code:pin})
+await call('ownerLogout')
+cookie=''
+await call('login',{name:'2',password})
+assert.equal((await call('state')).me.uid,2)
+console.log('PASS user isolation, lock, admin code change and ID login')

@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="uz"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090a0e"><title>TezWallet V2 Admin | Virtual Wallet – Simulyator</title><meta name="description" content="Shaxsiy virtual hisoblar, balans va so‘rovlarni boshqarish mashqi. Balans va barcha amallar virtual."><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://api.coingecko.com https://api.dexscreener.com; img-src data:; form-action 'none'; base-uri 'none'"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23f8ce68'/%3E%3Cpath d='M15 15h34v9H37v26H27V24H15z'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08121d;color:#eef5ff;font:15px/1.5 system-ui;overflow-wrap:anywhere}main,header,nav{max-width:570px;margin:auto;padding:20px}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}header{font-weight:750;font-size:21px;padding-bottom:4px}small,label,p{color:#afb0bd;font-size:13px}i{color:#ffe98b;font-style:normal}em{font:700 11px system-ui;letter-spacing:1px;color:#ffda8b;background:#342e22;padding:7px;border-radius:8px}section,article,dialog{border:1px solid #253747;background:#111f2e;border-radius:22px;padding:18px;margin-bottom:15px;color:inherit}article{background:repeating-radial-gradient(circle at 119% -18%,transparent 0 10px,#ffdf9522 11px 12px),linear-gradient(125deg,#243851,#113c42);border-color:#386060;padding:22px}h1{font-size:clamp(25px,7vw,35px);margin:12px 0 0;letter-spacing:-1px}h2{font-size:19px;margin:12px 0}button,input,select,a{font:600 14px system-ui;border:0;border-radius:13px;padding:13px;color:inherit;background:#282933;cursor:pointer;text-decoration:none}input,select{width:100%;margin:5px 0 13px;background:#0d0e13;border:1px solid #383943;color:white;cursor:auto;font-size:16px}button.primary{background:#f4c943;color:#04271f}button:disabled{opacity:.45}button:hover,a:hover{filter:brightness(1.15)}.wide{width:100%;margin-top:10px}.row>*{min-width:0}.actions>*{flex:1}.line{padding:14px 0;border-bottom:1px solid #393a44}.line:last-child{border:0}.gold{color:#ffda8b}nav{position:sticky;bottom:0;background:#090a0ef5;padding:12px 9px;border-top:1px solid #393a44}nav button{background:none;font-size:12px;padding:10px 5px}nav .on{background:#322a10;color:#f4c943}dialog{margin:auto;width:min(94%,440px);max-height:92dvh}dialog::backdrop{background:#020a13c9}form{margin:0}#error{color:#ffb5a2}.mask{letter-spacing:2px;font:18px monospace}summary{cursor:pointer}hr{border:0;border-top:1px solid #383943;margin:18px 0}body{min-height:100dvh;display:flex;flex-direction:column}main{flex:1;width:100%;margin-top:0}nav{width:100%}header{width:100%}
+:root{
+ --bg:#08090d;--panel:#14151b;--panel2:#1b1c24;--line:#353641;
+ --muted:#a2a3ad;--txt:#f7f6f1;--green:#f4c943;--green2:#d9a915;
+ --blue:#242532;--red:#ff7885;
+}
+body{
+ background:
+ radial-gradient(ellipse at 50% -18%,#57451b55 0,transparent 48%),
+ linear-gradient(180deg,#090a0e 0%,#0d0e13 100%);
+ color:var(--txt);font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+}
+.logo{background:linear-gradient(145deg,#ffe98b,#e2ad13);color:#1b1606;box-shadow:0 8px 28px #e5b51e30}
+
+.logo{display:inline-grid;width:42px;height:42px;place-items:center;border-radius:13px;font-weight:900;margin-right:6px}
+header{padding-top:22px}section,dialog{background:linear-gradient(145deg,#191a20,#111218);border-color:#48432e}
+article{background:repeating-radial-gradient(circle at 119% -18%,transparent 0 10px,#ffdf9522 11px 12px),linear-gradient(125deg,#18191e 20%,#3f3313);border-color:#705b24}
+button.primary{color:#1b1606;background:linear-gradient(110deg,#ffe98b,#e2ad13)}
+em{color:#ffe98b;border:1px solid #80651d;background:#17150d}
+input[type=checkbox]{flex-shrink:0}#cards input,#cards select{margin:5px 0}
+nav{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+@media(max-width:375px){main,header{padding:14px}article{padding:15px}.actions button{padding:12px 5px}}
+.approved,.up{color:#74e9bf}.pending{color:#ffd459}.rejected,.down{color:#ff998b}.approved,.pending,.rejected{font-size:13px;font-weight:650}.coinrow,.coinname{display:flex;align-items:center;gap:8px}.coinrow{justify-content:space-between;padding:14px 0}.coinname{flex:1;min-width:0}.coinicon{color:#ffd459}.small{color:#afb0bd;font-size:12px}.price{font-weight:bold}.line small{font-size:12px}nav button{flex:1;font-size:13px}.line{scroll-margin:10px}#lang{width:auto;max-width:95px;font-size:12px;margin:0;padding:9px}header{font-size:19px}#banner{text-align:center;color:#ffdc81;font-size:12px;margin:12px auto 0;padding:0 12px}a{display:block}.row h2{flex:1}body{background-color:#090a0e}button:focus-visible{outline:2px solid #ffe98b}
+body{background:radial-gradient(ellipse at 70% 0,#211b10,transparent 380px),#090a0d;color:#faf8f3;font-family:system-ui,sans-serif}
+header{padding-top:20px;letter-spacing:-.4px}header .logo{box-shadow:0 6px 24px #dca81620}
+main{padding-top:7px}article,.bank{background:repeating-radial-gradient(ellipse at 122% 120%,transparent 0 11px,#ebc85f21 12px 13px),linear-gradient(124deg,#1d1c1c 20%,#2c2516 70%,#57411b);border:1px solid #816839;box-shadow:inset 0 1px #ffedb628,0 16px 32px #0003}
+article h1{font-size:clamp(28px,8vw,40px);font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-1.4px}
+article button,button,a{background:#242429;border:1px solid #ffffff0f;color:#faf8ef}
+button.primary{background:linear-gradient(110deg,#fff1ad,#eeb92c);border-color:#f6cb64;color:#201903}
+nav{background:#111115f7;border-top:1px solid #383225;box-shadow:0 -8px 26px #0003;gap:4px}nav button{background:transparent;color:#aaa9af;border:0}nav .on{background:#342b17;color:#ffe188}
+section,dialog{background:linear-gradient(120deg,#1b1b20,#111216);border:1px solid #343438}
+#banner{font-size:11px;letter-spacing:.25px;color:#e5ca87}#switch{width:auto;padding:7px 12px;font-size:12px}
+.bank{border-radius:18px;padding:17px;margin:10px 0 16px}.bank .mask{display:block;font:600 clamp(14px,4vw,18px) monospace;letter-spacing:1px;margin:17px 0}
+.bank .chip{display:inline-block;width:33px;height:24px;border-radius:6px;background:linear-gradient(122deg,#ba9038,#ffeab0,#b99644)}
+.bank small{color:#e4d7b4}.copy{padding:7px 10px;font-size:12px;background:#1a1814;color:#ffdf89;border:1px solid #65502b}.pending,.approved,.rejected{font-size:12px}#cards .entry{display:grid;grid-template-columns:1.5fr 1fr auto;gap:6px;padding:10px 0;border-bottom:1px solid #3c382e}.entry input,.entry select{min-width:0}.entry .person{grid-column:1/-1}
+input:focus,select:focus{outline:2px solid #cda847}button:active{transform:translateY(1px)}.line{border-color:#323237}
+.pay{margin:4px 0 10px}.actions button{font-size:13px}.bank{box-shadow:none}.bank .mask{white-space:nowrap;letter-spacing:0}
+#roles,#choose{max-width:570px;margin:10px auto 0;padding:0 20px}#roles button{flex:1}#choose select{width:63%;margin:0}#choose button{white-space:nowrap}</style><style>
+body{background:radial-gradient(ellipse at 90% 0,#292535,transparent 42%),#090b10;min-height:100vh;color:#f6f7fa}
+header,main{max-width:620px}header{padding-top:22px;letter-spacing:-.7px}
+section,dialog{background:#151820;border:1px solid #2c313d;border-radius:22px;box-shadow:0 12px 30px #0002}
+article,.bank{background:repeating-radial-gradient(ellipse at 112% -10%,transparent 0 11px,#fbe2a113 12px 13px),linear-gradient(125deg,#332d23,#18191e 70%);border:1px solid #77613e;border-radius:24px;padding:21px}
+h1{font-size:clamp(24px,6.8vw,36px);letter-spacing:-1px;font-variant-numeric:tabular-nums}
+button,input,select{border-radius:13px;border:1px solid #343946;background:#202530;color:#f4f6fb;min-height:43px}
+input,select{background:#0d1017;font-size:16px}
+button.primary,.logo,nav button.on{background:linear-gradient(115deg,#ffeba1,#e8b44e);color:#211708;border:0}
+button:active{transform:scale(.98)}button:disabled{opacity:.48}
+nav{background:#12151ef5;border-color:#323641}
+#banner{font-size:12px;color:#90e8ca;background:#112722;padding:7px 12px;border:0;text-align:center}
+.line{padding:16px 0;border-color:#303440}.manage{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.manage button{font-size:13px;padding:8px}.danger{color:#ffa197}
+#roles,#choose{max-width:570px;margin:10px auto 0;padding:0 20px}#roles button{flex:1}#choose select{width:63%;margin:0}#choose button{white-space:nowrap}</style>
+
+<style>#banner{border-radius:999px;padding:5px 16px;font-weight:650}#roles,#choose{width:100%;max-width:620px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}#roles button,#choose button{white-space:nowrap;overflow-wrap:normal;min-width:0;padding:10px 6px}#choose{grid-template-columns:minmax(0,1fr) auto}#choose select{width:100%;min-width:0;text-overflow:ellipsis}#choose button{padding-inline:14px}#choose:empty{display:none}@media(max-width:375px){#roles,#choose{padding:0 14px}}</style><style>.welcome{text-align:center;padding:32px 20px;margin-top:20px}.welcome .logo{width:72px;height:72px;font-size:34px;border-radius:22px;box-shadow:0 6px 40px #ffcf4830}.welcome p{max-width:330px;margin:12px auto 24px}.quiet{background:transparent;border:0;color:#ffdd82}dialog{max-height:88dvh;overflow:auto}#choose:not(:empty){display:block}#nav:empty{display:none}#banner{position:sticky;top:3px;z-index:3}.line small{line-height:1.55}</style><style>html{color-scheme:dark}#banner{position:sticky;top:6px;z-index:5;box-shadow:0 0 0 1px #306151;background:#102b25}body{padding-bottom:66px}.welcome{padding:clamp(22px,6vw,42px);margin-top:4vh}.welcome h1{margin-bottom:5px}.welcome .logo{margin-right:0}.welcome p{font-size:14px;line-height:1.55}.welcome button{min-height:50px}nav{padding-bottom:max(12px,env(safe-area-inset-bottom))}dialog::backdrop{background:#05060ac9}dialog{border:1px solid #49433a}button:focus-visible,input:focus-visible{outline:2px solid #f4c664}#modal:before{content:'Virtual Wallet – Simulyator';display:block;color:#90e8ca;font-weight:700;font-size:11px;letter-spacing:1.4px}#nav button{white-space:nowrap}article h1{overflow-wrap:anywhere}</style><style>.pair{display:grid;gap:8px;margin:12px 0}.mini{background:linear-gradient(110deg,#3b3120,#1d1b19);border:1px solid #735b30;padding:13px;border-radius:15px}.mini:last-child{background:linear-gradient(110deg,#13362f,#121e20);border-color:#265949}.mini b{font-size:15px}.mini small{display:block;color:#ceced3}.thread{display:flex;flex-direction:column;max-height:34vh;gap:10px;overflow:auto;padding:10px 0}.bubble{max-width:90%;background:#272c37;padding:10px 14px;border-radius:14px 14px 14px 2px;align-self:start;white-space:pre-wrap}.bubble.mine{background:#154338;align-self:end;border-radius:14px 14px 2px 14px}.bubble small{display:block;font-size:11px;color:#c5d2cd}.inbox{text-align:left;padding:14px}.inbox small{display:block;margin-top:5px}.actions button{white-space:normal;overflow-wrap:normal}.actions .support{font-size:13px;line-height:1.3}.notice{font-size:13px;color:#bedbd3;margin:10px 0}#banner{position:static}#form label{display:block;margin-top:10px}#modal{scrollbar-width:thin}</style><style>.walletActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}.walletActions button{padding:10px 4px;min-height:50px;font-size:clamp(13px,3.8vw,16px);font-weight:700;overflow-wrap:normal}.helpText{margin:12px 0 0;padding:13px;border-radius:14px;background:#111b20;color:#b8d7ce;font-size:13px}#banner{text-align:center}.helpText summary{cursor:pointer;color:#a6e9d8;font-weight:600}.helpText p{line-height:1.55}</style><style>.tgHelp{display:flex;align-items:center;text-align:left;gap:12px;padding:14px;border:1px solid #335368;border-radius:16px;background:#10202d;color:#eef8ff;text-decoration:none}.tgHelp svg{width:34px;height:34px;flex-shrink:0}.tgHelp span{flex:1;font-size:14px;font-weight:650}.tgHelp small{display:block;color:#9ad5fc;font-size:12px;font-weight:500}.tgHelp:focus-visible{outline:2px solid #89cfff}.helpBox{margin:18px 0 0}.helpBox p{font-size:12px;color:#c0cbd5}.helpBox h3{margin:0 0 10px;font-size:15px}#banner{font-weight:700;letter-spacing:.3px}#rail{margin:5px 0 12px}.pair:empty{display:none}</style><style>
+body{background:radial-gradient(ellipse at 70% 0,#272118,transparent 380px),#090b10;font-variant-numeric:tabular-nums}
+header{padding-top:18px}#banner{margin-top:12px;border-radius:20px}
+article{background:repeating-radial-gradient(ellipse 52% 84% at 110% -10%,transparent 0 11px,#f9df951c 12px 13px),linear-gradient(125deg,#473621 0,#23211e 55%,#181a20);border:1px solid #876c41;box-shadow:0 12px 32px #0004}
+article h1{letter-spacing:-.04em;font-weight:780;font-size:clamp(25px,7vw,39px);margin:12px 0}
+.eye{display:inline-grid;place-items:center;vertical-align:middle;border:0;background:#ffffff0b;min-height:36px;width:38px;padding:4px;color:#ffe399;margin-left:6px}
+.eye svg{width:21px;height:21px}
+.summary{padding:3px 16px}.summary .row{padding:12px 0}.summary .row+.row{border-top:1px solid #ffffff0f}.summary .row:first-child b{color:#85e6c6}.summary .row:last-child b{color:#f7d886}
+.line{border-top:1px solid #ffffff12;border-bottom:0;padding:16px 0}.line>.row{margin-top:5px}.line>.row b:last-child{text-align:right}.line .approved,.line .pending,.line .rejected{padding:3px 8px;background:#ffffff09;border-radius:9px}
+#nav{background:#12141df7;border-radius:22px 22px 0 0;padding-top:10px;box-shadow:0 -8px 26px #0003}
+#nav button{font-size:clamp(11px,3.2vw,14px);padding:10px 4px;min-width:0}
+#historyQuery{margin-bottom:4px}#records{margin-top:12px}
+.welcome{background:radial-gradient(ellipse at 50% 0,#30291e,transparent 56%),#13161e;border:1px solid #474035}
+@media(max-width:370px){article{padding:14px}.eye{margin-left:2px;width:30px}article .row b{font-size:13px}.walletActions button{font-size:13px}}
+</style><style>fieldset{border:0;margin:0;padding:0;min-width:0}fieldset[hidden]{display:none}.pickRow{padding:10px 0;border-bottom:1px solid #363640}.pickRow label{display:flex;align-items:center;gap:12px;margin:6px 0;cursor:pointer}.pickRow input[type=radio]{width:20px;height:20px;min-height:0;margin:0;accent-color:#ffd86a}.pickRow small{display:block;overflow-wrap:anywhere}.railNote{background:#121c22;border:1px solid #33464b;padding:12px;border-radius:14px;font-size:14px;line-height:1.55;color:#c8dfdc}#eq{color:#ffdc81}</style><header><span><span class="logo">T</span> TezWallet V2 Admin</span><select class="lang" id="lang"><option value="uz">O‘zbekcha</option><option value="ru">Русский</option><option value="en">English</option><option value="kk">Қазақша</option><option value="tg">Тоҷикӣ</option><option value="ky">Кыргызча</option></select></header><div id="banner">Virtual Wallet – Simulyator</div><div class="row" id="roles"></div><div class="row" id="choose"></div><main id="root">Yuklanmoqda…</main><nav id="nav"></nav>
+<dialog id="modal"><div class="row"><h2 id="title"></h2><button onclick="closeBox()">✕</button></div><form id="form"></form><p id="error" role="alert"></p></dialog>
+<script id="preset" type="application/json">{"rate":12500,"support":"Tezwallet","cards":[],"trc":false,"bep":false,"plus":true,"minus":true}</script>
+<style>
+#thread{background:#171921;color:#f7f6ed;border:1px solid #544c37;border-radius:22px;padding:18px;width:min(94vw,490px);box-sizing:border-box}
+#thread::backdrop{background:#000a}#thread .bar{display:flex;gap:6px;align-items:center;justify-content:space-between}
+#thread button{background:#292c36;border:0;border-radius:12px;padding:10px;color:#eee;font-size:12px;font-weight:650}#thread button[hidden]{display:none}
+#thread #chatSend{background:linear-gradient(115deg,#ffea95,#eabb4e);color:#211906;flex:1}
+#thread textarea{resize:none;box-sizing:border-box;width:100%;border-radius:14px;background:#10121a;border:1px solid #454653;color:white;padding:12px;font:inherit;margin:12px 0}
+#conversation{height:45dvh;overflow:auto;padding:6px 0;color:#bfc3cf;font-size:13px}
+#thread .bubble{width:fit-content;max-width:86%;background:#262937;border-radius:16px 16px 16px 4px;padding:10px 12px;margin:10px 0;overflow-wrap:anywhere}#thread .mine{margin-left:auto;background:#3c3320;border-radius:16px 16px 4px 16px}
+#thread .bubble p{margin:5px 0;font-size:15px;color:white;white-space:pre-wrap}
+#thread .bubble button{font-size:11px;color:#ffe29c;background:none;padding:3px 10px 3px 0}
+#chatError{color:#ff9c99}#thread small{font-size:11px;color:#c8c6bd}
+</style>
+<dialog id="thread"><div class="bar"><strong id="chatTitle"></strong><button id="exitChat">Yopish</button></div>
+<small>Virtual hisob · Parol yoki karta ma’lumotlarini yubormang.</small>
+<div id="conversation"></div><div id="chatError" role="alert"></div>
+<textarea rows="2" id="draft" placeholder="Xabar yozing…" maxlength="600"></textarea>
+<div class="bar"><button id="clearThread" hidden>Chatni o‘chirish</button><button id="cancelEdit" hidden>Bekor qilish</button><button id="chatSend">Yuborish</button></div></dialog>
+
+<script>
+let chatSeq=0,chatTimer
+async function talk(uid,staffSide=false){
+ clearInterval(chatTimer)
+ const session=++chatSeq
+ const dlg=$('thread'),log=$('conversation'),draft=$('draft'),error=$('chatError'),send=$('chatSend')
+ let editing=null,last=0,version=0,previous=''
+ draft.value='';error.textContent='';log.textContent='Yuklanmoqda…';send.textContent='Yuborish'
+ $('chatTitle').textContent=staffSide?'Chat · ID '+uid:'Admin bilan chat'
+ $('clearThread').hidden=!staffSide
+ $('cancelEdit').hidden=true
+ if(!dlg.open)dlg.showModal()
+ dlg.onclose=()=>{clearInterval(chatTimer);chatSeq++;log.replaceChildren();draft.value=''}
+ $('exitChat').onclick=()=>dlg.close()
+ function reset(){draft.value='';editing=null;send.textContent='Yuborish';$('cancelEdit').hidden=true}
+ $('cancelEdit').onclick=reset
+ async function sync(action='read',data={}){
+  const v=++version
+  try{
+   const result=await api(staffSide?'ownerChat':'chat',{uid,action,...data})
+   if(session!==chatSeq||v!==version)return
+   error.textContent=''
+   if(action!=='read')reset()
+   const rows=result.rows,str=JSON.stringify(rows)
+   if(previous===str)return
+   const bottom=!previous||log.scrollHeight-log.scrollTop-log.clientHeight<60||action!=='read'
+   previous=str;last=rows.at(-1)?.id||0
+   sessionStorage.setItem('seen-v2-'+staffSide+'-'+uid,String(last))
+   if(!staffSide)$('chatNotice').classList.add('hidden')
+   log.replaceChildren()
+   if(!rows.length)log.textContent='Hozircha xabar yo‘q'
+   for(const r of rows){
+    const mine=r.author===(staffSide?'admin':'client')
+    const div=document.createElement('div'),info=document.createElement('small'),body=document.createElement('p')
+    div.className=mine?'bubble mine':'bubble'
+    info.textContent=(mine?'Siz':staffSide?'ID '+uid:'Admin')+' · '+new Date(r.created).toLocaleString('ru-RU')+(r.edited&&r.body?' · tahrirlangan':'')
+    body.textContent=r.body||'Xabar o‘chirildi'
+    div.append(info,body)
+    if(mine&&r.body){
+     const edit=document.createElement('button'),remove=document.createElement('button')
+     edit.textContent='Tahrirlash';remove.textContent='O‘chirish'
+     edit.onclick=()=>{editing=r.id;draft.value=r.body;send.textContent='Saqlash';$('cancelEdit').hidden=false;draft.focus()}
+     remove.onclick=()=>{if(confirm('Xabaringiz o‘chirilsinmi?'))sync('remove',{id:r.id})}
+     div.append(edit,remove)
+    }
+    log.append(div)
+   }
+   if(bottom)log.scrollTop=log.scrollHeight
+  }catch(e){if(session===chatSeq)error.textContent=e.message}
+ }
+ $('clearThread').onclick=()=>{if(last&&confirm('ID '+uid+' bilan yozishmalar ikkala tomondan o‘chirilsinmi?'))sync('clear',{last})}
+ send.onclick=async()=>{if(!draft.value.trim())return;send.disabled=true;await sync(editing?'edit':'post',{id:editing,text:draft.value});send.disabled=false}
+ send.disabled=false
+ await sync()
+ if(session===chatSeq)chatTimer=setInterval(()=>{if(!document.hidden&&!send.disabled)sync()},4500)
+}
+
+"use strict";
+const $=s=>document.getElementById(s), initial=JSON.parse($('preset').textContent), cloud=true, key='tw_lab_v1';
+let openSettings=false;let cfg=initial, items=[],page=0,user='',admin=true,balanceMasked=false,rev=0;
+const money=x=>Number(x).toLocaleString('ru-RU',{maximumFractionDigits:2}), esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'), types=['Uzcard','HUMO','VISA','Mastercard'],methods=()=>[...cfg.cards.map(([k,n])=>k+' •••• '+n),...(cfg.trc?['USDT TRC20']:[]),...(cfg.bep?['USDT BEP20']:[])];
+async function api(action,data={}){
+ const r=await fetch('/v2/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+ const j=await r.json()
+ if(!r.ok){if(admin&&r.status===403)location.reload();throw Error(j.error||'Qayta urinib ko‘ring')}
+ return j
+}
+const pinField='<label>Kod · kamida 12 belgi<input name="pin" type="password" minlength="12" maxlength="96" autocomplete="off" required></label>'
+const confirmField='<label>Kodni takrorlang<input name="again" type="password" maxlength="96" required></label>'
+function changeCode(){box('Kodni o‘zgartirish','<label>Amaldagi kod<input type="password" name="old" required></label>'+pinField+confirmField,async d=>{
+ if(d.pin!==d.again)throw Error('Kodlar farq qiladi')
+ await api(admin?'ownerChange':'change',{old:d.old,pin:d.pin});flash='Kod yangilandi'
+})}
+function render(){panelRender()}
+function closeBox(){$('modal').close();$('form').innerHTML=''}
+function box(title,html,fn,btn='Saqlash'){
+ $('title').textContent=title;$('error').textContent='';$('form').innerHTML=html+'<button class="primary wide" id="submit">'+btn+'</button>';
+ $('form').onsubmit=async e=>{e.preventDefault();const button=$('submit');button.disabled=true;try{await fn(Object.fromEntries(new FormData(e.target)));closeBox();await start();}catch(err){$('error').textContent=err.message}finally{button.disabled=false}};
+ if(!$('modal').open)$('modal').showModal()
+}
+
+function go(n){historyQuery='';page=n;flash='';filterState=admin?'pending':'';render();scrollTo(0,0)}
+const words={
+uz:{tagline:'Raqamli aktivlar uchun virtual hamyon',login:'Kirish',register:'Ro‘yxatdan o‘tish',name:'Ism',identity:'ID yoki namuna email',password:'Parol',balance:'Virtual balans',virtual:'Virtual hisob',deposit:'＋ Depozit',withdraw:'↗ Yechish',support:'Admin bilan bog‘lanish',account:'Hisob ma’lumotlari',accountType:'Hisob turi',currency:'Valyuta',status:'Holat',active:'Faol',user:'Foydalanuvchi',market:'Bozor narxlari',recent:'So‘nggi amaliyotlar',all:'Barchasi',settings:'Hisob sozlamalari',loginMethod:'Kirish usuli',admin:'Admin panel',logout:'Chiqish',wallet:'Hamyon',selectUser:'Foydalanuvchi',amount:'Balansga qo‘shish yoki ayirish (USD)',note:'Izoh',add:'＋ Balans qo‘shish',subtract:'− Balans ayirish',allTransactions:'Amaliyotlar tarixi',welcome:'Xush kelibsiz',noTx:'Hozircha amaliyot yo‘q',loading:'Yuklanmoqda…',priceError:'Narxlar vaqtincha yuklanmadi',wrong:'Login yoki parol noto‘g‘ri.',needName:'Ismingizni kiriting.',exists:'Bu login bilan hisob mavjud.',created:'Hisob yaratildi',pending:'Kutilmoqda',send:'Virtual so‘rov yuborish',amountLabel:'Summa (USD)',optional:'Izoh (ixtiyoriy)',supportText:'Savol yoki yordam uchun administrator bilan Telegram orqali bog‘laning.',pinWrong:'PIN noto‘g‘ri',noUsers:'Foydalanuvchi yo‘q',noBalance:'Virtual balans yetarli emas',invalidAmount:'Musbat summa kiriting',requestAdded:'So‘rovingiz yuborildi. Admin bilan bog‘laning.',localOnly:'So‘rov admin tekshiruvidan keyin ko‘rib chiqiladi.'},
+ru:{tagline:'Виртуальный кошелёк цифровых активов',login:'Войти',register:'Регистрация',name:'Имя',identity:'Телефон или электронная почта',password:'Пароль',balance:'Виртуальный баланс',virtual:'Виртуальный счёт',deposit:'＋ Пополнить',withdraw:'↗ Вывести',support:'Поддержка',account:'Данные счёта',accountType:'Тип счёта',currency:'Валюта',status:'Статус',active:'Активен',user:'Пользователь',market:'Рыночные цены',recent:'Последние операции',all:'Все',settings:'Настройки счёта',loginMethod:'Способ входа',admin:'Админ-панель',logout:'Выйти',wallet:'Кошелёк',selectUser:'Пользователь',amount:'Добавить или списать баланс (USD)',note:'Комментарий',add:'＋ Добавить баланс',subtract:'− Списать баланс',allTransactions:'История операций',welcome:'Добро пожаловать',noTx:'Операций пока нет',loading:'Загрузка…',priceError:'Цены временно недоступны',wrong:'Неверный логин или пароль.',needName:'Введите имя.',exists:'Аккаунт с таким логином уже существует.',created:'Аккаунт создан',pending:'Ожидает',send:'Отправить виртуальный запрос',amountLabel:'Сумма (USD)',optional:'Комментарий (необязательно)',supportText:'Настройте Telegram username для поддержки.',pinWrong:'Неверный PIN',noUsers:'Нет пользователей',noBalance:'Недостаточно виртуального баланса',invalidAmount:'Введите положительную сумму',requestAdded:'Виртуальный запрос добавлен в историю. Баланс не меняется автоматически.',localOnly:'Хранится только в этом браузере. Это не платёж.'},
+en:{tagline:'A virtual wallet for digital assets',login:'Log in',register:'Create account',name:'Name',identity:'Phone or email',password:'Password',balance:'Virtual balance',virtual:'Virtual account',deposit:'＋ Deposit',withdraw:'↗ Withdraw',support:'Admin bilan bog‘lanish',account:'Account details',accountType:'Account type',currency:'Currency',status:'Status',active:'Active',user:'User',market:'Market prices',recent:'Recent activity',all:'View all',settings:'Account settings',loginMethod:'Login method',admin:'Admin panel',logout:'Log out',wallet:'Wallet',selectUser:'User',amount:'Add or subtract balance (USD)',note:'Note',add:'＋ Add balance',subtract:'− Subtract balance',allTransactions:'Transaction history',welcome:'Welcome',noTx:'No activity yet',loading:'Loading…',priceError:'Prices are temporarily unavailable',wrong:'Incorrect login or password.',needName:'Enter your name.',exists:'An account with this login already exists.',created:'Account created',pending:'Pending',send:'Send virtual request',amountLabel:'Amount (USD)',optional:'Note (optional)',supportText:'Set your Telegram support username in the source code.',pinWrong:'Incorrect PIN',noUsers:'No users',noBalance:'Insufficient virtual balance',invalidAmount:'Enter a positive amount',requestAdded:'Virtual request added to history. Balance does not change automatically.',localOnly:'Stored only in this browser. Not a payment.'},
+kk:{tagline:'Цифрлық активтерге арналған виртуалды әмиян',login:'Кіру',register:'Тіркелу',name:'Аты',identity:'Телефон немесе email',password:'Құпиясөз',balance:'Виртуалды баланс',virtual:'Виртуалды шот',deposit:'＋ Толықтыру',withdraw:'↗ Шығару',support:'Қолдау',account:'Шот мәліметтері',accountType:'Шот түрі',currency:'Валюта',status:'Күйі',active:'Белсенді',user:'Пайдаланушы',market:'Нарық бағалары',recent:'Соңғы әрекеттер',all:'Барлығы',settings:'Шот баптаулары',loginMethod:'Кіру тәсілі',admin:'Әкімші панелі',logout:'Шығу',wallet:'Әмиян',selectUser:'Пайдаланушы',amount:'Балансты қосу немесе алу (USD)',note:'Ескертпе',add:'＋ Баланс қосу',subtract:'− Баланс алу',allTransactions:'Әрекеттер тарихы'},
+tg:{tagline:'Ҳамёни виртуалӣ барои дороиҳои рақамӣ',login:'Вуруд',register:'Сабти ном',name:'Ном',identity:'Телефон ё почтаи электронӣ',password:'Рамз',balance:'Тавозуни виртуалӣ',virtual:'Ҳисоби виртуалӣ',deposit:'＋ Пур кардан',withdraw:'↗ Гирифтан',support:'Дастгирӣ',account:'Маълумоти ҳисоб',accountType:'Навъи ҳисоб',currency:'Асъор',status:'Ҳолат',active:'Фаъол',user:'Истифодабаранда',market:'Нархҳои бозор',recent:'Амалиётҳои охирин',all:'Ҳама',settings:'Танзимоти ҳисоб',loginMethod:'Усули воридшавӣ',admin:'Панели админ',logout:'Баромад',wallet:'Ҳамён',selectUser:'Истифодабаранда',amount:'Илова ё кам кардани тавозун (USD)',note:'Шарҳ',add:'＋ Илова',subtract:'− Кам кардан',allTransactions:'Таърихи амалиёт'},
+ky:{tagline:'Санариптик активдер үчүн виртуалдык капчык',login:'Кирүү',register:'Катталуу',name:'Аты',identity:'Телефон же электрондук почта',password:'Сырсөз',balance:'Виртуалдык баланс',virtual:'Виртуалдык эсеп',deposit:'＋ Толуктоо',withdraw:'↗ Чыгаруу',support:'Колдоо',account:'Эсеп маалыматы',accountType:'Эсеп түрү',currency:'Валюта',status:'Абалы',active:'Активдүү',user:'Колдонуучу',market:'Базар баалары',recent:'Акыркы аракеттер',all:'Баары',settings:'Эсеп жөндөөлөрү',loginMethod:'Кирүү ыкмасы',admin:'Админ панели',logout:'Чыгуу',wallet:'Капчык',selectUser:'Колдонуучу',amount:'Балансты кошуу же алуу (USD)',note:'Эскертүү',add:'＋ Баланс кошуу',subtract:'− Баланс алуу',allTransactions:'Аракеттер тарыхы'}
+};
+let lang='uz';function tr(k){return words[lang][k]||words.uz[k]||k}
+$('lang').onchange=e=>{lang=e.target.value;render()};
+const COINS=[['bitcoin','Bitcoin','BTC','₿'],['ethereum','Ethereum','ETH','◆']];
+async function loadPrices(){try{let ids=COINS.map(c=>c[0]).join(','),r=await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`);if(!r.ok)throw Error('API');let d=await r.json();$('coins').innerHTML=COINS.map(c=>{let x=d[c[0]]||{},p=x.usd||0,ch=x.usd_24h_change||0;return `<div class="coinrow"><div class="coinname"><span class="coinicon">${c[3]}</span><span>${c[1]}<div class="small">${c[2]}</div></span></div><div class="price">${p?'$'+money(p):'—'}</div><div class="change ${ch>=0?'up':'down'}">${p?(ch>=0?'+':'')+ch.toFixed(2)+'%':'—'}</div></div>`}).join('');$('priceStatus').textContent=new Date().toLocaleTimeString()}catch(e){$('priceStatus').textContent=tr('priceError');$('coins').innerHTML=`<div class="empty">${tr('priceError')}. Check internet/API limits.</div>`}}
+
+
+// DEX trend scanner: public DexScreener endpoints. Shows observed data only;
+// it does not invent returns or imply that a token is safe to buy.
+const dexEsc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function loadDexMovers(){
+  const box=$('dexMovers');
+  if(!box) return;
+  box.innerHTML='<div class="empty">DEX bozoridan ma’lumot olinmoqda…</div>';
+  try{
+    const [boostR, profileR]=await Promise.all([
+      fetch('https://api.dexscreener.com/token-boosts/top/v1'),
+      fetch('https://api.dexscreener.com/token-profiles/latest/v1')
+    ]);
+    if(!boostR.ok || !profileR.ok) throw new Error('DEX API');
+    const boosts=await boostR.json(), profiles=await profileR.json();
+    const candidates=[...(Array.isArray(boosts)?boosts:[]),...(Array.isArray(profiles)?profiles:[])];
+    const seen=new Set(), grouped=Object.create(null);
+    for(const t of candidates){
+      if(!t || !t.chainId || !t.tokenAddress) continue;
+      const key=t.chainId+':'+t.tokenAddress.toLowerCase();
+      if(seen.has(key)) continue;
+      seen.add(key);
+      (grouped[t.chainId] ||= []).push(t.tokenAddress);
+    }
+    const pairs=[];
+    for(const [chain, addresses] of Object.entries(grouped)){
+      for(let i=0;i<Math.min(addresses.length,30);i+=30){
+        const batch=addresses.slice(i,i+30);
+        const r=await fetch(`https://api.dexscreener.com/tokens/v1/${encodeURIComponent(chain)}/${batch.map(encodeURIComponent).join(',')}`);
+        if(!r.ok) continue;
+        const data=await r.json();
+        if(Array.isArray(data)) pairs.push(...data);
+      }
+    }
+    const best=new Map();
+    for(const p of pairs){
+      const name=(p.baseToken?.name||'')+' '+(p.baseToken?.symbol||'');
+      const change=Number(p.priceChange?.h24);
+      const liq=Number(p.liquidity?.usd||0), vol=Number(p.volume?.h24||0);
+      if(!Number.isFinite(change) || liq<5000 || vol<1000) continue;
+      const key=(p.chainId||'')+':'+(p.baseToken?.address||'');
+      const old=best.get(key);
+      if(!old || liq>Number(old.liquidity?.usd||0)) best.set(key,p);
+    }
+    const movers=[...best.values()].sort((a,b)=>Number(b.priceChange?.h24||0)-Number(a.priceChange?.h24||0))
+      .filter(p=>Number(p.priceChange?.h24)>=100 && Number(p.priceChange?.h24)<=10000).slice(0,5);
+    if(!movers.length){
+      const nearby=[...best.values()].filter(p=>Number(p.priceChange?.h24)>0).sort((a,b)=>Number(b.priceChange?.h24||0)-Number(a.priceChange?.h24||0)).slice(0,5);
+      box.innerHTML=nearby.length
+        ? '<div class="notice">Hozir tekshirilgan DEX ma’lumotlarida belgilangan diapazonda yetarli token topilmadi. Quyida kuzatilgan eng yuqori o‘sishlar:</div>'+nearby.map(dexRow).join('')
+        : '<div class="empty">Hozircha yetarli DEX ma’lumoti topilmadi. Keyinroq yangilang.</div>';
+      return;
+    }
+    box.innerHTML=movers.map(dexRow).join('');
+  }catch(e){
+    box.innerHTML='<div class="empty">DEX ma’lumotlari hozir yuklanmadi. Internetni tekshirib, qayta yangilang.</div>';
+  }
+}
+function dexRow(p){
+  const n=p.baseToken?.name||'Noma’lum token', sym=p.baseToken?.symbol||'—';
+  const ch=Number(p.priceChange?.h24||0);
+  const chain=(p.chainId||'').toUpperCase();
+  return `<div class="coinrow" style="grid-template-columns:1fr auto"><div class="coinname"><span class="coinicon">◆</span><span><b>${dexEsc(n)}</b><div class="small">${dexEsc(sym)} · ${dexEsc(chain)}</div></span></div><div class="price" style="font-weight:850">${ch>=0?'+':''}${ch.toFixed(1)}%</div></div>`;
+}
+let registering=false, marketReady=false;
+function helpLink(){return ''}
+let historyQuery=''
+function normalizeQuery(v){return String(v).toLowerCase().replace(/[‘’ʻʼ'’\s]/g,'')}
+function matching(x){
+ const key=normalizeQuery(historyQuery)
+ return (!filterState||x.status===filterState)&&[kinds[x.kind],states[x.status],x.method,x.note||'',x.amount,x.delta,'#'+x.id,new Date(x.created).toLocaleDateString('ru-RU')].some(v=>normalizeQuery(v).includes(key))
+}
+function eye(){
+ const caption=balanceMasked?'Balansni ko‘rsatish':'Balansni yashirish'
+ return `<button type="button" class="eye" aria-label="${caption}" title="${caption}" onclick="balanceMasked=!balanceMasked;render()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>${balanceMasked?'<path d="M3 3L21 21"/>':''}</svg></button>`
+}
+function sampleNumber(brand,digits){
+ return (digits.match(/.{1,4}/g)||[]).join(' ')
+}
+
+function cardsPanel(){
+ return '<section><h2>Virtual kartalar</h2><p>16 xonali virtual raqam 0000 bilan boshlanadi. Qolgan 12 raqamni o‘zingiz tanlang.</p>'+cfg.cards.map(([t,n,name],i)=>'<div class="line"><b>'+esc(t)+' · '+esc(sampleNumber(t,n))+'</b><p>'+esc(name||'')+'</p><div class="walletActions"><button onclick="manageCard('+i+')">Tahrirlash</button><button class="danger" onclick="manageCard('+i+',true)">Olib tashlash</button></div></div>').join('')+(cfg.cards.length<8?'<button class="primary wide" onclick="manageCard()">＋ Karta qo‘shish</button>':'')+'</section>'
+}
+function manageCard(i=cfg.cards.length,remove=false){
+ const cards=cfg.cards.slice(),[t,n,name]=cards[i]||['HUMO','','']
+ box(remove?'Kartani olib tashlash':n?'Kartani tahrirlash':'Karta qo‘shish',remove?'<p>'+esc(t)+' · '+esc(sampleNumber(t,n))+' ro‘yxatdan olinsinmi?</p>':'<label>Virtual karta turi<select name="brand">'+types.map(a=>'<option '+(a===t?'selected':'')+'>'+a+'</option>').join('')+'</select></label><label>Virtual karta raqami · 16 xona<input name="digits" placeholder="0000 1234 5678 9012" autocomplete="off" inputmode="numeric" required maxlength="32" value="'+esc(sampleNumber(t,n))+'"></label><p class="gold" id="samplePreview"></p><label>Karta egasi · ixtiyoriy<input name="holder" maxlength="48" value="'+esc(name)+'"></label>',async d=>{
+ if(remove)cards.splice(i,1)
+ else{
+ d.digits=d.digits.replace(/[\s-]/g,'')
+ if(!/^0000[0-9]{12}$/.test(d.digits))throw Error('0000 bilan boshlanadigan 16 xonali virtual raqam kiriting.')
+ if(cards.some(([a,b],j)=>j!==i&&b===d.digits))throw Error('Bu karta avval qo‘shilgan')
+ const holder=d.holder.trim()
+ if(!/^[\p{L}\p{M} .’‘ʻʼ'-]*$/u.test(holder))throw Error('Ismni harflarda yozing')
+ cards[i]=[d.brand,d.digits,holder]
+ }
+ await api('config',{rev,cfg:{...cfg,cards}})
+ flash='Kartalar yangilandi'
+ },remove?'Olib tashlash':'Saqlash')
+ if(!remove){
+ const f=$('form').elements
+ const refreshNumber=()=>{
+ const v=f.digits.value.replace(/[\s-]/g,'')
+ $('samplePreview').textContent=!v?'0000 bilan boshlang':/^0000[0-9]{12}$/.test(v)?sampleNumber(f.brand.value,v):!/^0{1,3}$|^0000[0-9]*$/.test(v)?'Faqat 0000 bilan boshlanadigan virtual raqam kiriting':v.length+' / 16'
+ }
+ f.brand.onchange=f.digits.oninput=refreshNumber
+ refreshNumber()
+ }
+}
+async function copyInfo(button,i){
+ const value=String(me.uid);
+ try{await navigator.clipboard.writeText(value);const old=button.textContent;button.textContent='Nusxalandi';setTimeout(()=>button.textContent=old,1800)}
+ catch{prompt('Nusxalash uchun matnni belgilang',value)}
+}
+
+function edit(){
+ box('Valyuta kursi','<label>1 USD uchun so‘m<input name="rate" type="number" min="1" max="1000000" required value="'+cfg.rate+'"></label>',async d=>{
+ await api('config',{rev,cfg:{...cfg,rate:+d.rate}});flash='Kurs saqlandi'
+ })
+}
+function networks(){
+ return '<section><h2>Kripto orqali to‘lov</h2><p>Virtual USDT · Simulyatsiya</p>'+['trc','bep'].map(key=>'<div class="row"><b>'+key.toUpperCase()+'20</b><button data-network="'+key+'" onclick="networkChange(this)">'+(cfg[key]?'O‘chirish':'+ Qo‘shish')+'</button></div>').join('')+'</section>'
+}
+async function networkChange(button){
+ const key=button.dataset.network
+ button.disabled=true
+ try{await api('config',{rev,cfg:{...cfg,[key]:!cfg[key]}});flash='Tarmoq saqlandi';await start()}catch(e){alert(e.message);button.disabled=false}
+}
+function openThread(){
+ const uid=Number($('find').value.trim())
+ if(!users.some(u=>u.uid===uid))return alert('Mijoz ID raqamini kiriting')
+ talk(uid,true)
+}
+function panelRender(){
+ $('nav').innerHTML=['So‘rovlar','Hisoblar','Sozlamalar'].map((t,i)=>'<button class="'+(page===i?'on':'')+'" onclick="go('+i+')">'+t+'</button>').join('');
+ $('root').innerHTML='<div class="row"><h2>Admin panel</h2><button onclick="logout()">Chiqish</button></div><p class="gold">'+esc(flash)+'</p>'+
+ '<article><small>Tekshiruvdagi so‘rovlar</small><h1>'+items.filter(t=>t.status==='pending').length+'</h1><p>'+users.length+' ta hisob · 1 USD = '+uz(cfg.rate)+'</p><div class="row"><small>Jami virtual balans</small><b>'+uz(users.reduce((a,x)=>a+x.balance,0))+'</b></div><div class="row"><small>Yechish uchun band</small><b>'+uz(users.reduce((a,x)=>a+x.held,0))+'</b></div><button onclick="start()">Yangilash</button></article>'+
+ (page===2?'<section><h2>Valyuta kursi</h2><button class="primary wide" onclick="edit()">Tahrirlash</button></section>':
+ '<label>ID bo‘yicha qidirish<input id="find" placeholder="Masalan, 14" inputmode="numeric" value="'+esc(filterId)+'"></label>'+(page===0?'<select id="stateFilter"><option value="pending">Tekshiruvda</option><option value="approved">Tasdiqlandi</option><option value="rejected">Rad etildi</option><option value="">Barchasi</option></select>': '<button class="wide primary" onclick="openThread()">ID bo‘yicha chat ochish</button>')+'<section id="rows"></section>');
+
+ if(page===2){$('root').innerHTML+=networks()+cardsPanel()+'<button class="wide" onclick="changeCode()">Admin kodini o‘zgartirish</button>';return}
+ $('find').oninput=e=>{filterId=e.target.value.trim();rows()};
+ if(page===0){$('stateFilter').value=filterState;$('stateFilter').onchange=e=>{filterState=e.target.value;rows()}}
+ rows()
+}
+function manage(uid,lock){
+ const u=users.find(x=>x.uid===uid);
+ const title=lock?(u.blocked?'Blokdan chiqarish':'Bloklash'):'Ismni o‘zgartirish';
+ box(title+' · ID '+uid,lock?'<p>'+esc(u.display)+(u.blocked?' hisobiga qayta kira oladi.':' hisobidan chiqariladi. So‘rovlar saqlanadi.')+'</p>':'<label>Yangi ism<input name="display" value="'+esc(u.display)+'" required maxlength="45"></label>',async d=>{
+ await api('profile',{uid,action:lock?(u.blocked?'unlock':'lock'):'rename',display:d.display});flash='ID '+uid+' · Saqlandi'
+ },title)
+}
+function rows(){
+ const match=x=>!filterId||String(x.uid)===filterId;
+ $('rows').innerHTML=page===0?entries(items.filter(x=>match(x)&&(!filterState||x.status===filterState)),true):users.filter(match).map(x=>'<div class="line"><div class="row"><b>ID '+x.uid+' · '+esc(x.display)+'</b><i>'+uz(x.balance)+'</i></div><small>Band · '+uz(x.held)+'</small>'+(x.blocked?'<p class="danger">Bloklangan</p>':'<button class="wide" onclick="adjust('+x.uid+')">Hisobni o‘zgartirish</button>')+'<button class="wide" onclick="talk('+x.uid+',true)">'+(x.latest>Number(sessionStorage.getItem('seen-v2-true-'+x.uid)||0)?'● Yangi xabar · ':'')+'Chat · ID '+x.uid+'</button><div class="manage"><button onclick="manage('+x.uid+',false)">Ismni o‘zgartirish</button><button class="danger" onclick="manage('+x.uid+',true)">'+(x.blocked?'Blokdan chiqarish':'Bloklash')+'</button></div></div>').join('')||'ID topilmadi'
+}
+function review(id){
+ const x=items.find(a=>a.id===id),u=users.find(a=>a.uid===x.uid);
+ box('So‘rov #'+id,'<b>ID '+x.uid+' · '+esc(u.display)+'</b>'+entries([x])+'<p>Tasdiqlansa · '+uz(u.balance)+' → '+uz(u.balance+x.delta)+'</p><label>Qaror<select name="status" required><option value="">Tanlang</option><option value="approved" '+(u.blocked?'disabled':'')+'>Tasdiqlash</option><option value="rejected">Rad etish</option></select></label><label>Mijozga izoh<input name="note" maxlength="120"></label>',async d=>{
+ await api('review',{...d,id,uid:x.uid});flash='ID '+x.uid+' · #'+id+' · '+states[d.status]
+ },'Qarorni saqlash')
+}
+function adjust(uid){
+ const u=users.find(a=>a.uid===uid),nonce=crypto.randomUUID?.()||String(Date.now());
+ box('ID '+uid+' · '+u.display,'<p>Yangi virtual yozuv. Mavjud so‘rovni “So‘rovlar” bo‘limida tasdiqlang.</p><label>Amal<select name="kind"><option value="deposit">＋ Depozit</option><option value="payment">＋ To‘lov</option><option value="withdraw">− Yechish</option></select></label>'+amountFields+'<label>Sabab<input name="note" required maxlength="120"></label>',async d=>{
+ if(!confirm('ID '+uid+' · '+kinds[d.kind]+' · '+d.amount+' '+d.unit+'?'))throw Error('Bekor qilindi');
+ await api('adjust',{...d,uid,nonce,rev});flash='ID '+uid+' · '+kinds[d.kind]+' bajarildi'
+ },'Virtual hisobga yozish');calculate()
+}
+
+let serial=0, users=[],me=null,flash='',currency='UZS',filterId='',filterState='pending';
+const kinds={buy:'Sotib olish',sell:'Sotish',deposit:'Depozit',withdraw:'Yechish',payment:'To‘lov qilish'},states={pending:'Tekshiruvda',approved:'Tasdiqlandi',rejected:'Rad etildi'};
+const uz=n=>money(n)+' so‘m', val=n=>balanceMasked&&page===0?'••••••':currency==='UZS'?uz(n):money(n/cfg.rate)+' USD';
+const amountFields='<label>Valyuta<select name="unit" id="unit"><option>UZS</option><option>USD</option></select></label><label>Summa<input required id="amt" name="amount" inputmode="decimal" type="number" min="1" step="1" placeholder="1 000 000"></label><p id="eq"></p>';
+function calculate(){
+ const update=()=>{const usd=$('unit').value==='USD',a=$('amt');a.min=a.step=usd?'0.01':'1';$('eq').textContent=usd?uz(Math.round(+a.value*cfg.rate)):money(+a.value/cfg.rate)+' USD'};
+ $('amt').oninput=$('unit').onchange=update;update()
+}
+function entries(list,owner=false){
+ return list.map(x=>`<div class="line"><small>Simulyator · Virtual amal</small><div class="row"><b>${owner?'ID '+x.uid+' · ':''}${kinds[x.kind]} #${x.id}</b><b>${x.delta>0?'+':''}${owner?uz(x.delta):val(x.delta)}</b></div>
+ <div class="row"><small>${esc(x.method)} · ${new Date(x.created).toLocaleString('ru-RU')}</small><span class="${x.status}">${states[x.status]}</span></div>
+ <small>${uz(x.delta)} · 1 USD = ${money(x.rate)} UZS${x.unit==='USD'?' · '+esc(x.amount)+' USD':''}</small>
+
+ ${x.note?'<p>'+esc(x.note)+'</p>':''}
+ ${owner&&x.status==='pending'?'<button class="primary wide" onclick="review('+x.id+')">Ko‘rib chiqish</button>':''}</div>`).join('')||'<p>Amaliyot topilmadi.</p>'
+}
+async function logout(){await api(admin?'ownerLogout':'logout');location.reload()}
+async function start(){
+ const id=++serial;
+ try{
+ const s=await api(admin?'overview':'state');
+ if(id!==serial)return;
+ if(me&&!s.me){closeBox();page=0;items=[]}me=s.me||null;users=s.users||[];items=s.items||[];cfg=s.cfg||initial;rev=s.rev||0;
+ render()
+ }catch(e){if(id===serial)$('root').innerHTML='<section>'+esc(e.message)+'<button class="wide" onclick="location.reload()">Yangilash</button></section>'}
+}
+function refresh(){if(!$('thread').open&&!$('modal').open&&document.visibilityState==='visible'&&(admin||me)&&!document.activeElement?.matches('input,select')&&page!==2)start()}
+
+let lastTouch=Date.now()
+for(const event of ['pointerdown','keydown','scroll'])window.addEventListener(event,()=>lastTouch=Date.now())
+start();setInterval(()=>{if((admin||me)&&Date.now()-lastTouch>900000)logout();else refresh()},15000)
+
+</script></html>
