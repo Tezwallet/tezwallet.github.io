@@ -174,6 +174,20 @@ function describe(rows){
 }
 
 const basic={rate:12500,support:'Tezwallet',cards:[],trc:false,bep:false,plus:true,minus:true};
+ const fields='id,uid,kind,method,delta,rate,unit,amount,status,created,finished,note';
+async function readConfig(q,admin){
+ const {data,rev}=await q('SELECT * FROM prefs WHERE id=1').first(),cfg=data?JSON.parse(data):structuredClone(basic);
+ if(cfg.virtualCardsV8!==true)cfg.cards=[['HUMO','0014'],['VISA','0020']]
+ delete cfg.recipient;cfg.trc=cfg.trc!==false||!cfg.networksSet;cfg.bep=cfg.bep!==false||!cfg.networksSet;
+ if(!cfg.namedCardsV9)cfg.cards=cfg.cards.map(c=>c[0]==='HUMO'&&c[1]==='0014'?[c[0],c[1],'Virtual karta']:c)
+ cfg.cards=cfg.cards.map(([t,n,h='',owner=''])=>[t,/^[0-9]{4}$/.test(n)?'00000000'+({HUMO:'0001',VISA:'0002',Uzcard:'0003',Mastercard:'0004'})[t]+n:n,h,owner]).filter(c=>/^0000[0-9]{12}$/.test(c[1]))
+ if(!admin)cfg.cards=cfg.cards.map(([brand,number])=>[brand,number])
+ return {cfg,rev}
+}
+async function overviewData(q,cfg,rev){
+  return {cfg,rev,users:(await q('SELECT *,uid IN (SELECT uid FROM locked_users) AS blocked,(SELECT MAX(m.id) FROM messages m WHERE m.uid=accounts.uid AND m.author=\'client\' AND m.body IS NOT NULL) AS latest FROM accounts ORDER BY uid DESC').all()).results,
+   items:describe((await q("SELECT "+fields+" FROM requests ORDER BY (status='pending') DESC,id DESC").all()).results)}
+}
 export default {async fetch(req,env){
  const url=new URL(req.url);
  if(url.pathname==='/favicon.ico')return Response.redirect(url.origin+'/icon180.png',302);
@@ -204,7 +218,16 @@ export default {async fetch(req,env){
  if(['/admin','/admin/','/admin.html'].includes(url.pathname)){
  const token=req.headers.get('cookie')?.match(/(?:^|; *)__Host-tw2owner=([a-f0-9-]+)/)?.[1]||''
  const ok=await env.DB.prepare("SELECT id FROM tickets WHERE id=? AND name='@' AND expires>?").bind(token,Date.now()).first()
- if(ok)return locked(panel)
+ if(ok){
+   let snapshot=null
+   try{
+    const query=sql=>env.DB.prepare(sql)
+    const {cfg,rev}=await readConfig(query,true)
+    snapshot=await overviewData(query,cfg,rev)
+   }catch{ console.warn('Admin initial data unavailable') }
+   const safe=JSON.stringify(snapshot).replaceAll('<','\\u003c')
+   return locked(panel.replace('ADMIN_INITIAL_JSON',()=>safe))
+  }
  if(!await env.DB.prepare('SELECT id FROM owner_key WHERE id=1').first() && !validSecret(env.ADMIN_CODE))
  return locked('Cloudflare → Settings → Variables and Secrets → ADMIN_CODE maxfiy kodini sozlang (12–96 belgi).',503)
  return locked(gate.replace('SETUPFLAG','false'))
@@ -273,19 +296,14 @@ export default {async fetch(req,env){
  await env.DB.batch([admin?q('UPDATE owner_key SET hash=?,salt=? WHERE id=1',h,salt):q('UPDATE profiles SET hash=?,salt=? WHERE name=?',h,salt,user),q('DELETE FROM tickets WHERE name=? AND id<>?',who,token)])
  return reply({ok:true})
  }
- const {data,rev}=await q('SELECT * FROM prefs WHERE id=1').first(),cfg=data?JSON.parse(data):basic;
- if(cfg.virtualCardsV8!==true)cfg.cards=[['HUMO','0014'],['VISA','0020']]
- delete cfg.recipient;cfg.trc=cfg.trc!==false||!cfg.networksSet;cfg.bep=cfg.bep!==false||!cfg.networksSet;
- if(!cfg.namedCardsV9)cfg.cards=cfg.cards.map(c=>c[0]==='HUMO'&&c[1]==='0014'?[c[0],c[1],'Virtual karta']:c)
- cfg.cards=cfg.cards.map(([t,n,h='',owner=''])=>[t,/^[0-9]{4}$/.test(n)?'00000000'+({HUMO:'0001',VISA:'0002',Uzcard:'0003',Mastercard:'0004'})[t]+n:n,h,owner]).filter(c=>/^0000[0-9]{12}$/.test(c[1]))
- if(!admin)cfg.cards=cfg.cards.map(([brand,number])=>[brand,number])
+ const {cfg,rev}=await readConfig(q,admin)
  if(op==='config'&&admin){
  const {cards,rate,support,trc,bep,plus,minus}=b.cfg;
  if(!Array.isArray(cards)||cards.length>8||!cards.every(c=>Array.isArray(c)&&(c.length===2||((c.length===3||c.length===4&&typeof c[3]==='string'&&c[3].length<=48)&&typeof c[2]==='string'&&c[2].length<=20000&&(c[2].match(/\S+/gu)||[]).length<=500))&&['HUMO','VISA','Uzcard','Mastercard'].includes(c[0])&&typeof c[1]==='string'&&/^0000[0-9]{12}$/.test(c[1]))||new Set(cards.map(c=>c[1])).size!==cards.length||!Number.isInteger(rate)||rate<1||rate>1e6||typeof support!=='string'||!(/^[a-zA-Z][a-zA-Z0-9_]{4,31}$/).test(support)||![trc,bep,plus,minus].every(x=>typeof x==='boolean'))return fail();
  const result=await q('UPDATE prefs SET data=?,rev=rev+1 WHERE id=1 AND rev=?',JSON.stringify({networksSet:true,namedCardsV9:true,virtualCardsV8:true,cards,rate,support,trc,bep,plus,minus}),b.rev).run();
  return result.meta.changes?reply({ok:true}):fail('Sahifani yangilang',409)
  }
- const fields='id,uid,kind,method,delta,rate,unit,amount,status,created,finished,note';
+
  const me=user?await q('SELECT uid FROM profiles WHERE name=? AND uid NOT IN (SELECT uid FROM locked_users)',user).first():null;
  if(op==='ownerChat'||op==='chat'){
   const staffChat=op==='ownerChat'
@@ -321,8 +339,7 @@ export default {async fetch(req,env){
   return reply({me:account,latest:(await q("SELECT MAX(id) AS id FROM messages WHERE uid=? AND author='admin' AND body IS NOT NULL",me.uid).first())?.id||0,method:user.startsWith('phone-')?'Phone':user.startsWith('email-')?'Email':'ID',items:describe(items),cfg,rev})
  }
  if(op==='overview'&&admin){
-  return reply({cfg,rev,users:(await q('SELECT *,uid IN (SELECT uid FROM locked_users) AS blocked,(SELECT MAX(m.id) FROM messages m WHERE m.uid=accounts.uid AND m.author=\'client\' AND m.body IS NOT NULL) AS latest FROM accounts ORDER BY uid DESC').all()).results,
-   items:describe((await q("SELECT "+fields+" FROM requests ORDER BY (status='pending') DESC,id DESC").all()).results)})
+  return reply(await overviewData(q,cfg,rev))
  }
  if(op==='profile'&&admin){
  const u=b.uid;
