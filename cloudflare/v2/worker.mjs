@@ -276,11 +276,11 @@ export default {async fetch(req,env){
  if(cfg.virtualCardsV8!==true)cfg.cards=[['HUMO','0014'],['VISA','0020']]
  delete cfg.recipient;cfg.trc=cfg.trc!==false||!cfg.networksSet;cfg.bep=cfg.bep!==false||!cfg.networksSet;
  if(!cfg.namedCardsV9)cfg.cards=cfg.cards.map(c=>c[0]==='HUMO'&&c[1]==='0014'?[c[0],c[1],'Virtual karta']:c)
- cfg.cards=cfg.cards.map(([t,n,h=''])=>[t,/^[0-9]{4}$/.test(n)?'00000000'+({HUMO:'0001',VISA:'0002',Uzcard:'0003',Mastercard:'0004'})[t]+n:n,h]).filter(c=>/^0000[0-9]{12}$/.test(c[1]))
+ cfg.cards=cfg.cards.map(([t,n,h='',owner=''])=>[t,/^[0-9]{4}$/.test(n)?'00000000'+({HUMO:'0001',VISA:'0002',Uzcard:'0003',Mastercard:'0004'})[t]+n:n,h,owner]).filter(c=>/^0000[0-9]{12}$/.test(c[1]))
  if(!admin)cfg.cards=cfg.cards.map(([brand,number])=>[brand,number])
  if(op==='config'&&admin){
  const {cards,rate,support,trc,bep,plus,minus}=b.cfg;
- if(!Array.isArray(cards)||cards.length>8||!cards.every(c=>Array.isArray(c)&&(c.length===2||(c.length===3&&typeof c[2]==='string'&&c[2].length<=20000&&(c[2].match(/\S+/gu)||[]).length<=500))&&['HUMO','VISA','Uzcard','Mastercard'].includes(c[0])&&typeof c[1]==='string'&&/^0000[0-9]{12}$/.test(c[1]))||new Set(cards.map(c=>c[1])).size!==cards.length||!Number.isInteger(rate)||rate<1||rate>1e6||typeof support!=='string'||!(/^[a-zA-Z][a-zA-Z0-9_]{4,31}$/).test(support)||![trc,bep,plus,minus].every(x=>typeof x==='boolean'))return fail();
+ if(!Array.isArray(cards)||cards.length>8||!cards.every(c=>Array.isArray(c)&&(c.length===2||((c.length===3||c.length===4&&typeof c[3]==='string'&&c[3].length<=48)&&typeof c[2]==='string'&&c[2].length<=20000&&(c[2].match(/\S+/gu)||[]).length<=500))&&['HUMO','VISA','Uzcard','Mastercard'].includes(c[0])&&typeof c[1]==='string'&&/^0000[0-9]{12}$/.test(c[1]))||new Set(cards.map(c=>c[1])).size!==cards.length||!Number.isInteger(rate)||rate<1||rate>1e6||typeof support!=='string'||!(/^[a-zA-Z][a-zA-Z0-9_]{4,31}$/).test(support)||![trc,bep,plus,minus].every(x=>typeof x==='boolean'))return fail();
  const result=await q('UPDATE prefs SET data=?,rev=rev+1 WHERE id=1 AND rev=?',JSON.stringify({networksSet:true,namedCardsV9:true,virtualCardsV8:true,cards,rate,support,trc,bep,plus,minus}),b.rev).run();
  return result.meta.changes?reply({ok:true}):fail('Sahifani yangilang',409)
  }
