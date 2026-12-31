@@ -549,6 +549,8 @@ refresh().catch(e=>$('authMsg').textContent=e.message);
 setInterval(()=>{if(state.me&&!document.hidden&&$('modalBg').classList.contains('hidden'))refresh().catch(()=>{})},10000);
 
 applyLang();
+function openRegistrationLink(){if(location.hash==='#register'&&!state.me)$('registerTab').click()}
+window.addEventListener('hashchange',openRegistrationLink);openRegistrationLink();
 </script><script>
 let promptInstall
 const installHint=()=>document.getElementById('installHint')

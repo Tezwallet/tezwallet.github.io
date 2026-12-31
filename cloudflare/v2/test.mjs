@@ -271,3 +271,27 @@ assert.equal((await (await remote('api/state',{},tokenUser)).json()).me.display,
 assert.equal((await (await remote('api/state',{})).json()).me,null)
 assert.equal((await callRoute('overview',{},O.ticket,true)).data.users[0].display,'Gamma')
 console.log('PASS client worker to central account list and private admin isolation')
+const proof=await (await remote('api/state',{},tokenUser)).json()
+const dep={kind:'deposit',unit:'UZS',amount:'150000',nonce:crypto.randomUUID(),rail:'card',choice:0,rev:proof.rev}
+assert.equal((await remote('api/send',dep,tokenUser)).status,200)
+const entry=(await callRoute('overview',{},O.ticket,true)).data.items[0]
+assert.equal(entry.uid,proof.me.uid)
+assert.equal(entry.kind,'deposit')
+assert.equal(entry.status,'pending')
+assert.equal(entry.delta,150000)
+assert.equal((await callRoute('state',{},B.ticket)).data.items.length,0)
+await callRoute('review',{uid:entry.uid,id:entry.id,status:'approved'},O.ticket,true)
+assert.equal((await (await remote('api/state',{},tokenUser)).json()).me.balance,150000)
+console.log('PASS client virtual deposit visible to admin, isolated, approved and credited')
+assert.match(guestView,/location.hash==='#register'/)
+assert.equal((await remote('api/send',{...dep,nonce:crypto.randomUUID(),kind:'withdraw',brand:'HUMO',last4:'1122',amount:'50000'},tokenUser)).status,200)
+const audit=(await callRoute('overview',{},O.ticket,true)).data
+const w=audit.items[0]
+assert.equal(w.uid,proof.me.uid)
+assert.equal(audit.users.find(x=>x.uid===w.uid).display,'Gamma')
+assert.equal(w.kind,'withdraw')
+assert.equal(w.status,'pending')
+assert.equal(w.delta,-50000)
+assert.equal(audit.items.find(x=>x.id===entry.id).status,'approved')
+assert.equal((await callRoute('state',{},B.ticket)).data.items.length,0)
+console.log('PASS linked name, account ID, withdrawal pending and deposit approved')
