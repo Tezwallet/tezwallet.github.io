@@ -1,1 +1,23 @@
-{"name": "TezWallet V2 \u2013 Virtual hamyon simulyatori", "short_name": "TezWallet", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#0c0d11", "theme_color": "#101116", "icons": [{"src": "./icon192.png", "sizes": "192x192", "type": "image/png"}, {"src": "./icon512.png", "sizes": "512x512", "type": "image/png"}]}
+{
+  "name": "TezWallet V2 – Virtual hamyon simulyatori",
+  "short_name": "TezWallet",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0c0d11",
+  "theme_color": "#101116",
+  "icons": [
+    {
+      "src": "./icon192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "id": "/tezwallet-v2/",
+  "lang": "uz"
+}
