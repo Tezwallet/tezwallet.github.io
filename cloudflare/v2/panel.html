@@ -374,9 +374,13 @@ function manage(uid,lock){
  await api('profile',{uid,action:lock?(u.blocked?'unlock':'lock'):'rename',display:d.display});flash='ID '+uid+' · Saqlandi'
  },title)
 }
+function activityInfo(x){
+ const when=n=>n?new Date(n).toLocaleString('uz-UZ',{timeZone:'Asia/Tashkent'}):'—'
+ return '<div><small>Oxirgi kirish · '+when(x.signedIn)+'</small></div><div><small>Oxirgi faollik · '+when(x.lastSeen)+' (Toshkent)</small></div>'
+}
 function rows(){
  const match=x=>!filterId||String(x.uid)===filterId;
- $('rows').innerHTML=page===0?entries(items.filter(x=>match(x)&&(!filterState||x.status===filterState)),true):users.filter(match).map(x=>'<div class="line"><div class="row"><b>ID '+x.uid+' · '+esc(x.display)+'</b><i>'+uz(x.balance)+'</i></div><small>Band · '+uz(x.held)+'</small>'+(x.blocked?'<p class="danger">Bloklangan</p>':'<button class="wide" onclick="adjust('+x.uid+')">Hisobni o‘zgartirish</button>')+'<button class="wide" onclick="talk('+x.uid+',true)">'+(x.latest>Number(sessionStorage.getItem('seen-v2-true-'+x.uid)||0)?'● Yangi xabar · ':'')+'Chat · ID '+x.uid+'</button><div class="manage"><button onclick="manage('+x.uid+',false)">Ismni o‘zgartirish</button><button class="danger" onclick="manage('+x.uid+',true)">'+(x.blocked?'Blokdan chiqarish':'Bloklash')+'</button></div></div>').join('')||'ID topilmadi'
+ $('rows').innerHTML=page===0?entries(items.filter(x=>match(x)&&(!filterState||x.status===filterState)),true):users.filter(match).map(x=>'<div class="line"><div class="row"><b>ID '+x.uid+' · '+esc(x.display)+'</b><i>'+uz(x.balance)+'</i></div><small>Band · '+uz(x.held)+'</small>'+activityInfo(x)+(x.blocked?'<p class="danger">Bloklangan</p>':'<button class="wide" onclick="adjust('+x.uid+')">Hisobni o‘zgartirish</button>')+'<button class="wide" onclick="talk('+x.uid+',true)">'+(x.latest>Number(sessionStorage.getItem('seen-v2-true-'+x.uid)||0)?'● Yangi xabar · ':'')+'Chat · ID '+x.uid+'</button><div class="manage"><button onclick="manage('+x.uid+',false)">Ismni o‘zgartirish</button><button class="danger" onclick="manage('+x.uid+',true)">'+(x.blocked?'Blokdan chiqarish':'Bloklash')+'</button></div></div>').join('')||'ID topilmadi'
 }
 function review(id){
  const x=items.find(a=>a.id===id),u=users.find(a=>a.uid===x.uid);

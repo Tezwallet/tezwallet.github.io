@@ -3,7 +3,7 @@ import next from './v2/worker.mjs'
 
 // Use a separate namespace in the existing Access-protected D1 binding.
 // Rewrite only the static SQL templates. Bound customer values never pass through here.
-const names=/\b(owner_key|member_cards|locked_users|profiles|tickets|prefs|attempts|requests|applied_changes|market_snap|holdings|accounts|messages|messages_uid|by_uid)\b/g
+const names=/\b(login_activity|owner_key|member_cards|locked_users|profiles|tickets|prefs|attempts|requests|applied_changes|market_snap|holdings|accounts|messages|messages_uid|by_uid)\b/g
 function isolated(db){
  return {prepare(sql){return db.prepare(sql.replace(names,'tw2_$1'))},batch(items){return db.batch(items)}}
 }
