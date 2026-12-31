@@ -187,7 +187,7 @@ async function readConfig(q,admin){
 // Apply the same rules to older saved messages on every read.
 const noticeId=kind=>kind==='withdraw'?2:kind==='deposit'||kind===undefined?1:0
 function validNotice(msg){
- return msg.length<=600&&msg.replace(/\D/g,"").length<=12&&/^[0-9%a-zA-ZА-Яа-яЁёЎўҚқҒғҲҳ ’‘ʻʼ'“”!?.,:()\n\r–—-]*$/u.test(msg)&&!/[a-zа-я0-9]{24}|[a-zа-я]\s*\.\s*(?:com|uz|me|org|io|net|ru|dev)\b/i.test(msg)
+ return msg.length<=600&&!/(?:[0-9][^a-zA-ZА-Яа-яЁёЎўҚқҒғҲҳ0-9]*){12}[0-9]/u.test(msg)&&/^[0-9%a-zA-ZА-Яа-яЁёЎўҚқҒғҲҳ ’‘ʻʼ'“”!?.,:()\n\r–—-]*$/u.test(msg)&&!/[a-zа-я0-9]{24}|[a-zа-я]\s*\.\s*(?:com|uz|me|org|io|net|ru|dev)\b/i.test(msg)
 }
 async function getNotice(q,id=1){
  const row=await q('SELECT body,version FROM tw2_crypto_notice WHERE id=?',id).first()
@@ -323,7 +323,7 @@ export default {async fetch(req,env){
   const msg=b.text.trim()
   const id=noticeId(b.kind)
   if(!id)return fail()
-  if(!validNotice(msg))return fail('600 belgigacha oddiy matn yozing. Xabarda jami 12 tagacha raqam yozish mumkin. Havola va to‘lov rekvizitlarini kiritmang.')
+  if(!validNotice(msg))return fail('600 belgigacha oddiy matn yozing. Havola va to‘lov rekvizitlarini kiritmang.')
   const result=await q('UPDATE tw2_crypto_notice SET body=?,version=version+1 WHERE id=? AND version=?',msg,id,b.version).run()
   return result.meta.changes?reply({ok:true}):fail('Xabar o‘zgargan. Panelni yangilang.',409)
  }

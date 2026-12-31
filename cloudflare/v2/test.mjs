@@ -376,3 +376,17 @@ for(const text of ['1234 5678 9012 3456','1234567890123','https://example.com'])
  assert.equal((await sendRoute('api/publishNotice',{...ident,cookie:O.ticket},{kind:'withdraw',version:3,text})).status,400)
 }
 console.log('PASS deposit Telegram contact on both tabs, numeric notices and validation')
+const schedule='01.01.2027 soat 09:00 dan 18:00 gacha. 100 000 so‘m. 15 daqiqa.'
+const limits=Array(50).fill('100 000 UZS.').join('')
+assert.equal(limits.length,600)
+await publish(schedule,5)
+await sayW(limits,3)
+for(const [t,k] of [[tokenUser,gammaPage],[moreCookie,newPage]]){
+ assert.equal((await news(t,k)).body,schedule)
+ assert.equal((await wnews(t,k)).body,limits)
+}
+for(const text of [limits+'a','1111-2222-3333-4444','1111 2222\n3333 4444']){
+ assert.equal((await sendRoute('api/publishNotice',{...ident,cookie:O.ticket},{kind:'deposit',version:6,text})).status,400)
+}
+assert.doesNotMatch(dashboard,/12 tagacha/)
+console.log('PASS multiple numbers up to the text limit on both notice channels')
