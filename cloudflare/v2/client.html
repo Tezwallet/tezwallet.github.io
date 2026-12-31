@@ -472,6 +472,23 @@ function virtualCards(){return state.cfg.cards.map(([brand,num,owner])=>({brand,
 
 
 const fmt=num=>num.match(/.{4}/g).join(' ')
+function watchNotice(node){
+ const valid=()=>node.isConnected&&state.me&&!$('modalBg').classList.contains('hidden')
+ let busy=false
+ async function sync(){
+  if(!valid()){clearInterval(timer);document.removeEventListener('visibilitychange',sync);return}
+  if(busy||document.hidden)return
+  busy=true
+  try{
+   const data=await api('state',{noticeOnly:true})
+   if(valid()){node.textContent=data.body;node.parentElement.hidden=!data.body}
+  }catch{if(valid()){node.textContent='Xabarni yangilab bo‘lmadi';node.parentElement.hidden=false}}
+  finally{busy=false}
+ }
+ const timer=setInterval(sync,4000)
+ document.addEventListener('visibilitychange',sync)
+ sync()
+}
 function openModal(type){
  const rev=state.rev;let choice=0,rail='TRC20'; $('modalBg').classList.remove('hidden');
  $('modalTitle').textContent=type==='deposit'?tr('deposit'):type==='withdraw'?tr('withdraw'):'Admin bilan bog‘lanish';
@@ -505,12 +522,13 @@ function openModal(type){
    $('payCrypto').classList.add('active');$('payCard').classList.remove('active');
    const nets=['TRC20','BEP20'].filter(n=>state.cfg[n==='TRC20'?'trc':'bep'])
    if(!nets.length){details.innerHTML='<div class="notice">Kripto usullari o‘chirilgan</div>';return}
-   details.innerHTML=`<div class="notice">Virtual kripto hamyon · Haqiqiy kripto yubormang.</div>
-    <label class="field">Virtual USDT tarmog‘i</label><select id="net" class="input">${nets.map(n=>'<option>'+n+'</option>').join('')}</select>
+   details.innerHTML=`<div class="notice" hidden><strong style="color:#ffdc81">Admin xabari</strong><div id="cryptoNotice" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:9em;overflow:auto;margin-top:5px"></div></div>
+    <label class="field">Virtual USDT tarmog‘i · Simulyatsiya</label><select id="net" class="input">${nets.map(n=>'<option>'+n+'</option>').join('')}</select>
     <label class="field">To‘lov valyutasi</label><select class="input" id="reqCurrency"><option value="USD">USD ($)</option><option value="UZS">So‘m (UZS)</option></select>
     <label class="field">Summa</label><input class="input" id="reqAmount" type="number" min="1" step="any" placeholder="100">
     <div class="notice" id="reqConversion">${'1 USD = '+getRate().toLocaleString('en-US')} UZS · summa ekvivalenti shu yerda chiqadi.</div>
     <button class="btn full" id="paidBtn">Virtual so‘rov yuborish</button>`;
+   watchNotice($('cryptoNotice'))
    bindCurrencyConversion();$('paidBtn').onclick=()=>send('deposit',rev,{rail:$('net').value},$('paidBtn'));
   }
 
