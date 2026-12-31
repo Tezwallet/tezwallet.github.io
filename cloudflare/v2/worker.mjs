@@ -5,7 +5,7 @@ const validSecret=v=>typeof v==='string'&&v.length>=12&&v.length<=96
 let prepared;
 async function setup(db){
  if(!db)throw Error('DB binding');
- if(!prepared)prepared=(async()=>{for(const sql of ["CREATE TABLE IF NOT EXISTS tw2_crypto_notice(id INTEGER PRIMARY KEY, body TEXT NOT NULL, version INTEGER NOT NULL)","INSERT OR IGNORE INTO tw2_crypto_notice VALUES(1,'',0)","CREATE TABLE IF NOT EXISTS login_activity(uid INTEGER PRIMARY KEY, signed_in INTEGER NOT NULL, seen INTEGER NOT NULL)","CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT,uid INTEGER NOT NULL,author TEXT NOT NULL,body TEXT,created INTEGER NOT NULL,edited INTEGER)","CREATE INDEX IF NOT EXISTS messages_uid ON messages(uid,id)","CREATE TABLE IF NOT EXISTS owner_key (id INTEGER PRIMARY KEY,hash TEXT NOT NULL,salt TEXT NOT NULL)","CREATE TABLE IF NOT EXISTS member_cards(uid INTEGER PRIMARY KEY,brand TEXT,last4 TEXT)","CREATE TABLE IF NOT EXISTS locked_users(uid INTEGER PRIMARY KEY)","CREATE TABLE IF NOT EXISTS profiles(uid INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE NOT NULL,display TEXT NOT NULL,hash TEXT NOT NULL,salt TEXT NOT NULL)", "CREATE TABLE IF NOT EXISTS tickets(id TEXT PRIMARY KEY,name TEXT,expires INTEGER)", "CREATE TABLE IF NOT EXISTS prefs(id INTEGER PRIMARY KEY,data TEXT,rev INTEGER)", "INSERT OR IGNORE INTO prefs VALUES(1,NULL,0)", "CREATE TABLE IF NOT EXISTS attempts(ip TEXT PRIMARY KEY,n INTEGER)", "CREATE TABLE IF NOT EXISTS requests(\n id INTEGER PRIMARY KEY AUTOINCREMENT,nonce TEXT UNIQUE NOT NULL,uid INTEGER NOT NULL REFERENCES profiles(uid),\n kind TEXT NOT NULL,method TEXT NOT NULL,delta INTEGER NOT NULL CHECK(delta<>0),\n rate INTEGER NOT NULL,unit TEXT NOT NULL,amount TEXT NOT NULL,\n status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected')),\n created INTEGER NOT NULL,finished INTEGER,note TEXT NOT NULL DEFAULT '')", "CREATE INDEX IF NOT EXISTS by_uid ON requests(uid,id)", "CREATE VIEW IF NOT EXISTS accounts AS SELECT p.uid,p.display,\n COALESCE(SUM(CASE WHEN r.status='approved' THEN r.delta ELSE 0 END),0) AS balance,\n COALESCE(SUM(CASE WHEN r.status='pending' AND r.delta<0 THEN -r.delta ELSE 0 END),0) AS held\n FROM profiles p LEFT JOIN requests r ON p.uid=r.uid GROUP BY p.uid","CREATE TABLE IF NOT EXISTS applied_changes(name TEXT PRIMARY KEY)", "CREATE TABLE IF NOT EXISTS market_snap(id TEXT PRIMARY KEY,created INTEGER,data TEXT)", "CREATE VIEW IF NOT EXISTS holdings AS SELECT uid,json_extract(method,'$.symbol') symbol,\n SUM(CASE WHEN status='approved' THEN (CASE WHEN kind='buy' THEN 1 ELSE -1 END)*json_extract(method,'$.qty') ELSE 0 END) total,\n SUM(CASE WHEN kind='buy' AND status='approved' THEN json_extract(method,'$.qty') WHEN kind='sell' AND status IN ('pending','approved') THEN -json_extract(method,'$.qty') ELSE 0 END) available\n FROM requests WHERE kind IN ('buy','sell') GROUP BY uid,json_extract(method,'$.symbol')"])await db.prepare(sql).run()})().catch(e=>{prepared=null;throw e});
+ if(!prepared)prepared=(async()=>{for(const sql of ["CREATE TABLE IF NOT EXISTS tw2_crypto_notice(id INTEGER PRIMARY KEY, body TEXT NOT NULL, version INTEGER NOT NULL)","INSERT OR IGNORE INTO tw2_crypto_notice VALUES(1,'',0)","INSERT OR IGNORE INTO tw2_crypto_notice VALUES(2,'',0)","CREATE TABLE IF NOT EXISTS login_activity(uid INTEGER PRIMARY KEY, signed_in INTEGER NOT NULL, seen INTEGER NOT NULL)","CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT,uid INTEGER NOT NULL,author TEXT NOT NULL,body TEXT,created INTEGER NOT NULL,edited INTEGER)","CREATE INDEX IF NOT EXISTS messages_uid ON messages(uid,id)","CREATE TABLE IF NOT EXISTS owner_key (id INTEGER PRIMARY KEY,hash TEXT NOT NULL,salt TEXT NOT NULL)","CREATE TABLE IF NOT EXISTS member_cards(uid INTEGER PRIMARY KEY,brand TEXT,last4 TEXT)","CREATE TABLE IF NOT EXISTS locked_users(uid INTEGER PRIMARY KEY)","CREATE TABLE IF NOT EXISTS profiles(uid INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE NOT NULL,display TEXT NOT NULL,hash TEXT NOT NULL,salt TEXT NOT NULL)", "CREATE TABLE IF NOT EXISTS tickets(id TEXT PRIMARY KEY,name TEXT,expires INTEGER)", "CREATE TABLE IF NOT EXISTS prefs(id INTEGER PRIMARY KEY,data TEXT,rev INTEGER)", "INSERT OR IGNORE INTO prefs VALUES(1,NULL,0)", "CREATE TABLE IF NOT EXISTS attempts(ip TEXT PRIMARY KEY,n INTEGER)", "CREATE TABLE IF NOT EXISTS requests(\n id INTEGER PRIMARY KEY AUTOINCREMENT,nonce TEXT UNIQUE NOT NULL,uid INTEGER NOT NULL REFERENCES profiles(uid),\n kind TEXT NOT NULL,method TEXT NOT NULL,delta INTEGER NOT NULL CHECK(delta<>0),\n rate INTEGER NOT NULL,unit TEXT NOT NULL,amount TEXT NOT NULL,\n status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected')),\n created INTEGER NOT NULL,finished INTEGER,note TEXT NOT NULL DEFAULT '')", "CREATE INDEX IF NOT EXISTS by_uid ON requests(uid,id)", "CREATE VIEW IF NOT EXISTS accounts AS SELECT p.uid,p.display,\n COALESCE(SUM(CASE WHEN r.status='approved' THEN r.delta ELSE 0 END),0) AS balance,\n COALESCE(SUM(CASE WHEN r.status='pending' AND r.delta<0 THEN -r.delta ELSE 0 END),0) AS held\n FROM profiles p LEFT JOIN requests r ON p.uid=r.uid GROUP BY p.uid","CREATE TABLE IF NOT EXISTS applied_changes(name TEXT PRIMARY KEY)", "CREATE TABLE IF NOT EXISTS market_snap(id TEXT PRIMARY KEY,created INTEGER,data TEXT)", "CREATE VIEW IF NOT EXISTS holdings AS SELECT uid,json_extract(method,'$.symbol') symbol,\n SUM(CASE WHEN status='approved' THEN (CASE WHEN kind='buy' THEN 1 ELSE -1 END)*json_extract(method,'$.qty') ELSE 0 END) total,\n SUM(CASE WHEN kind='buy' AND status='approved' THEN json_extract(method,'$.qty') WHEN kind='sell' AND status IN ('pending','approved') THEN -json_extract(method,'$.qty') ELSE 0 END) available\n FROM requests WHERE kind IN ('buy','sell') GROUP BY uid,json_extract(method,'$.symbol')"])await db.prepare(sql).run()})().catch(e=>{prepared=null;throw e});
  return prepared;
 }
 const reply=(data,status=200,extra={})=>Response.json(data,{status,headers:{'Cache-Control':'no-store',...extra}});
@@ -184,9 +184,17 @@ async function readConfig(q,admin){
  if(!admin)cfg.cards=cfg.cards.map(([brand,number])=>[brand,number])
  return {cfg,rev}
 }
-const getNotice=q=>q('SELECT body,version FROM tw2_crypto_notice WHERE id=1').first()
+// Apply the same rules to older saved messages on every read.
+const noticeId=kind=>kind==='withdraw'?2:kind==='deposit'||kind===undefined?1:0
+function validNotice(msg){
+ return msg.length<=600&&/^[a-zA-ZА-Яа-яЁёЎўҚқҒғҲҳ ’‘ʻʼ'“”!?.,:()\n\r–—-]*$/u.test(msg)&&!/[a-zа-я]{24}|[a-zа-я]\s*\.\s*(?:com|uz|me|org|io|net|ru|dev)\b/i.test(msg)
+}
+async function getNotice(q,id=1){
+ const row=await q('SELECT body,version FROM tw2_crypto_notice WHERE id=?',id).first()
+ return {body:validNotice(row.body)?row.body:'',version:row.version}
+}
 async function overviewData(q,cfg,rev){
-  return {notice:await getNotice(q),cfg,rev,users:(await q('SELECT *,uid IN (SELECT uid FROM locked_users) AS blocked,(SELECT MAX(m.id) FROM messages m WHERE m.uid=accounts.uid AND m.author=\'client\' AND m.body IS NOT NULL) AS latest,(SELECT signed_in FROM login_activity WHERE uid=accounts.uid) AS signedIn,(SELECT seen FROM login_activity WHERE uid=accounts.uid) AS lastSeen FROM accounts ORDER BY uid DESC').all()).results,
+  return {notice:await getNotice(q),withdrawNotice:await getNotice(q,2),cfg,rev,users:(await q('SELECT *,uid IN (SELECT uid FROM locked_users) AS blocked,(SELECT MAX(m.id) FROM messages m WHERE m.uid=accounts.uid AND m.author=\'client\' AND m.body IS NOT NULL) AS latest,(SELECT signed_in FROM login_activity WHERE uid=accounts.uid) AS signedIn,(SELECT seen FROM login_activity WHERE uid=accounts.uid) AS lastSeen FROM accounts ORDER BY uid DESC').all()).results,
    items:describe((await q("SELECT "+fields+" FROM requests ORDER BY (status='pending') DESC,id DESC").all()).results)}
 }
 export default {async fetch(req,env){
@@ -222,7 +230,7 @@ export default {async fetch(req,env){
  if(ok){
    let snapshot=null
    try{
-    const query=sql=>env.DB.prepare(sql)
+    const query=(sql,...args)=>args.length?env.DB.prepare(sql).bind(...args):env.DB.prepare(sql)
     const {cfg,rev}=await readConfig(query,true)
     snapshot=await overviewData(query,cfg,rev)
    }catch{ console.warn('Admin initial data unavailable') }
@@ -313,9 +321,10 @@ export default {async fetch(req,env){
   if(!admin)return fail('Faqat admin',403)
   if(typeof b.text!=='string'||!Number.isSafeInteger(b.version))return fail()
   const msg=b.text.trim()
-  if(msg.length>600)return fail('600 belgigacha yozing')
-  if(/(?:https?:|www\.|t\.me\/|[a-z0-9]{24,}|(?:\d[\s-]*){13,})/i.test(msg.normalize('NFKC')))return fail('Havola, hamyon manzili yoki karta raqamini kiritmang')
-  const result=await q('UPDATE tw2_crypto_notice SET body=?,version=version+1 WHERE id=1 AND version=?',msg,b.version).run()
+  const id=noticeId(b.kind)
+  if(!id)return fail()
+  if(!validNotice(msg))return fail('600 belgigacha oddiy matn yozing. Raqam, havola va to‘lov rekvizitlarini kiritmang.')
+  const result=await q('UPDATE tw2_crypto_notice SET body=?,version=version+1 WHERE id=? AND version=?',msg,id,b.version).run()
   return result.meta.changes?reply({ok:true}):fail('Xabar o‘zgargan. Panelni yangilang.',409)
  }
  if(op==='config'&&admin){
@@ -326,7 +335,7 @@ export default {async fetch(req,env){
  }
 
  const me=user?await q('SELECT uid FROM profiles WHERE name=? AND uid NOT IN (SELECT uid FROM locked_users)',user).first():null;
- if(op==='state'&&b.noticeOnly===true)return me?reply(await getNotice(q)):fail('Qayta kiring',401)
+ if(op==='state'&&b.noticeOnly===true)return !me?fail('Qayta kiring',401):noticeId(b.kind)?reply(await getNotice(q,noticeId(b.kind))):fail()
  if(op==='ownerChat'||op==='chat'){
   const staffChat=op==='ownerChat'
   if(staffChat?!admin:!me)return fail('Kirish talab qilinadi',403)

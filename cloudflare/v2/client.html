@@ -472,7 +472,7 @@ function virtualCards(){return state.cfg.cards.map(([brand,num,owner])=>({brand,
 
 
 const fmt=num=>num.match(/.{4}/g).join(' ')
-function watchNotice(node){
+function watchNotice(node,kind='deposit'){
  const valid=()=>node.isConnected&&state.me&&!$('modalBg').classList.contains('hidden')
  let busy=false
  async function sync(){
@@ -480,7 +480,7 @@ function watchNotice(node){
   if(busy||document.hidden)return
   busy=true
   try{
-   const data=await api('state',{noticeOnly:true})
+   const data=await api('state',{noticeOnly:true,kind})
    if(valid()){node.textContent=data.body;node.parentElement.hidden=!data.body}
   }catch{if(valid()){node.textContent='Xabarni yangilab bo‘lmadi';node.parentElement.hidden=false}}
   finally{busy=false}
@@ -497,26 +497,18 @@ function openModal(type){
   $('modalBody').innerHTML=`<p class="muted">To‘lov usulini tanlang:</p><div class="tabs" style="margin:12px 0"><button class="tab active" id="payCard">Karta orqali</button><button class="tab" id="payCrypto">Kripto hamyon</button></div><div class="notice" hidden><strong style="color:#ffdc81">Admin xabari</strong><div id="depositNotice" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:9em;overflow:auto;margin-top:5px"></div></div><div id="payDetails"></div>`;
   const details=$('payDetails');
   watchNotice($('depositNotice'))
-  function copyPay(text){
-    if(navigator.clipboard && window.isSecureContext){
-      navigator.clipboard.writeText(text).then(()=>alert('Nusxa olindi')).catch(()=>alert('Nusxa olish imkoni bo‘lmadi'));
-    } else {
-      const el=document.createElement('textarea');el.value=text;document.body.appendChild(el);el.select();
-      try{document.execCommand('copy');alert('Nusxa olindi')}catch(e){alert('Nusxa olish imkoni bo‘lmadi')}
-      el.remove();
-    }
-  }
   function showCard(){
    $('payCard').classList.add('active');$('payCrypto').classList.remove('active');
 
    const list=virtualCards()
    if(!list.length){details.innerHTML='<div class=notice>Virtual kartalar mavjud emas</div>';return}choice=0;details.innerHTML=`
-    ${list.map((c,i)=>`<div class="stat"><span class="muted">${esc(c.brand)}</span><b style="font-variant-numeric:tabular-nums">${fmt(c.num)}</b></div><button type="button" class="btn secondary full" id="copy${i}">${esc(c.brand)} raqamini nusxalash</button>`).join('')}
+    ${list.length===1?`<div class="stat"><span class="muted">${esc(list[0].brand)}</span><b>${fmt(list[0].num)}</b></div>`:`<label class="field" for="cardChoice">Virtual karta</label><select class="input" id="cardChoice">${list.map((c,i)=>`<option value="${i}">${esc(c.brand)} · ${fmt(c.num)}</option>`).join('')}</select>`}
     <label class="field">To‘lov valyutasi</label><select class="input" id="reqCurrency"><option value="USD">USD ($)</option><option value="UZS">So‘m (UZS)</option></select>
     <label class="field">Summa</label><input class="input" id="reqAmount" type="number" min="1" step="any" placeholder="100">
     <div class="notice" id="reqConversion">${'1 USD = '+getRate().toLocaleString('en-US')} UZS · summa ekvivalenti shu yerda chiqadi.</div>
     <button class="btn full" id="paidBtn">Virtual so‘rov yuborish</button>`;
-   list.forEach((c,i)=>$('copy'+i).onclick=()=>{choice=i;copyPay(c.num)});bindCurrencyConversion()
+   if(list.length>1)$('cardChoice').onchange=e=>{choice=Number(e.target.value)}
+   bindCurrencyConversion()
    $('paidBtn').onclick=()=>send('deposit',rev,{rail:'card',choice},$('paidBtn'));
   }
   function showCrypto(){
@@ -534,7 +526,8 @@ function openModal(type){
 
   $('payCard').onclick=showCard;$('payCrypto').onclick=showCrypto; if(!state.cfg.cards.length&&(state.cfg.trc||state.cfg.bep))showCrypto();else showCard();return;
  }
- $('modalBody').innerHTML=`<p class="muted">Virtual yechish summasini tanlang.</p><label class="field">Yechish valyutasi</label><select class="input" id="reqCurrency"><option value="USD">USD ($)</option><option value="UZS">So‘m (UZS)</option></select><label class="field">Yechiladigan summa</label><input class="input" id="reqAmount" type="number" min="1" step="any" placeholder="100"><div class="notice" id="reqConversion">1 USD = '+getRate().toLocaleString('en-US')+' UZS</div><label class="field">Virtual karta</label><select id="brand" class="input"><option>HUMO</option><option>VISA</option><option>Uzcard</option><option>Mastercard</option></select><input class="input" id="reqNote" inputmode="numeric" maxlength="4" placeholder="Oxirgi 4 raqam"><button class="btn full" id="sendRequest">Yechish so‘rovini yuborish</button><a class="btn secondary full" style="display:block;text-align:center;text-decoration:none" href="https://t.me/${state.cfg.support}" target="_blank" rel="noopener">Admin bilan bog‘lanish · Telegram</a>`;
+ $('modalBody').innerHTML=`<div class="notice" hidden><strong style="color:#ffdc81">Admin xabari</strong><div id="withdrawNotice" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:9em;overflow:auto;margin-top:5px"></div></div><p class="muted">Virtual yechish summasini tanlang.</p><label class="field">Yechish valyutasi</label><select class="input" id="reqCurrency"><option value="USD">USD ($)</option><option value="UZS">So‘m (UZS)</option></select><label class="field">Yechiladigan summa</label><input class="input" id="reqAmount" type="number" min="1" step="any" placeholder="100"><div class="notice" id="reqConversion">1 USD = '+getRate().toLocaleString('en-US')+' UZS</div><label class="field">Virtual karta</label><select id="brand" class="input"><option>HUMO</option><option>VISA</option><option>Uzcard</option><option>Mastercard</option></select><input class="input" id="reqNote" inputmode="numeric" maxlength="4" placeholder="Oxirgi 4 raqam"><button class="btn full" id="sendRequest">Yechish so‘rovini yuborish</button><a class="btn secondary full" style="display:block;text-align:center;text-decoration:none" href="https://t.me/${state.cfg.support}" target="_blank" rel="noopener">Admin bilan bog‘lanish · Telegram</a>`;
+ watchNotice($('withdrawNotice'),'withdraw')
  bindCurrencyConversion();$('sendRequest').onclick=()=>{const last4=$('reqNote').value;if(!/^[0-9]{4}$/.test(last4))return alert('Oxirgi 4 raqamni kiriting');send('withdraw',rev,{rail:'card',last4,brand:$('brand').value},$('sendRequest'))}
 }
 function bindCurrencyConversion(){

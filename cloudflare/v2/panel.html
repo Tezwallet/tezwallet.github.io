@@ -162,17 +162,24 @@ async function talk(uid,staffSide=false){
 
 "use strict";
 const $=s=>document.getElementById(s), initial=JSON.parse($('preset').textContent), cloud=true, key='tw_lab_v1';
-let broadcast={body:'',version:0}
+let notices={}
+const titles={deposit:'Depozit · Admin xabari',withdraw:'Yechish · Admin xabari'}
 function noticePanel(){
- return '<section><h2>Depozit · Admin xabari</h2><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(broadcast.body||'Hozircha xabar yo‘q')+'</p><button class="primary wide" onclick="editNotice()">'+(broadcast.body?'Tahrirlash':'Xabar yozish')+'</button>'+(broadcast.body?'<button class="wide" onclick="editNotice(true)">Xabarni o‘chirish</button>':'')+'</section>'
+ return ['deposit','withdraw'].map(kind=>{
+  const msg=notices[kind]?.body||''
+  return `<section><h2>${titles[kind]}</h2><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(msg||'Hozircha xabar yo‘q')}</p><button class="primary wide" onclick="editNotice('${kind}')">${msg?'Tahrirlash':'Xabar yozish'}</button>${msg?`<button class="wide" onclick="editNotice('${kind}',true)">Xabarni o‘chirish</button>`:''}</section>`
+ }).join('')
 }
-function editNotice(remove=false){
- const {version,body}=broadcast
- box('Admin xabari',remove?'<p>Xabar hamma uchun o‘chirilsinmi?</p>':'<label>Karta orqali va Kripto hamyon · Hammaga ko‘rinadi<textarea name="text" required maxlength="600" rows="6" style="width:100%;font:inherit;background:#101116;color:white;border:1px solid #494950;padding:12px;border-radius:12px">'+esc(body)+'</textarea></label><small>600 belgigacha. Havola va to‘lov rekvizitlarini kiritmang.</small>',async d=>{
+function editNotice(kind,remove=false){
+ const {version,body}=notices[kind]
+ const sample=kind==='deposit'?'Virtual depozit so‘rovlari tekshirilmoqda.':'Virtual yechish so‘rovlari navbat bilan ko‘rib chiqiladi.'
+ const scope=kind==='deposit'?'Karta orqali va Kripto hamyon':'Yechish oynasi'
+ box(titles[kind],remove?'<p>Shu bo‘limdagi xabarni o‘chirasizmi?</p>':`<label>${scope} · Hammaga ko‘rinadi<textarea name="text" required maxlength="600" rows="5" style="width:100%;font:inherit;background:#101116;color:white;border:1px solid #494950;padding:12px;border-radius:12px">${esc(body)}</textarea></label><small>600 belgigacha matn. Raqam, havola va to‘lov rekvizitlarini kiritmang.</small><button type="button" class="wide" id="useSample">Namuna qo‘yish</button>`,async d=>{
   if(!remove&&!d.text.trim())throw Error('Matn kiriting')
-  await api('publishNotice',{text:remove?'':d.text,version})
+  await api('publishNotice',{kind,text:remove?'':d.text,version})
   flash=remove?'Xabar o‘chirildi':'Xabar e’lon qilindi'
  },remove?'O‘chirish':'E’lon qilish')
+ if(!remove)$('useSample').onclick=()=>{$('form').elements.namedItem('text').value=sample}
 }
 let openSettings=false;let cfg=initial, items=[],page=0,user='',admin=true,balanceMasked=false,rev=0;
 const money=x=>Number(x).toLocaleString('ru-RU',{maximumFractionDigits:2}), esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'), types=['Uzcard','HUMO','VISA','Mastercard'],methods=()=>[...cfg.cards.map(([k,n])=>k+' •••• '+n),...(cfg.trc?['USDT TRC20']:[]),...(cfg.bep?['USDT BEP20']:[])];
@@ -434,7 +441,7 @@ async function start(){
  node?.remove()
  const s=initialData||await api(admin?'overview':'state');
  if(id!==serial)return;
- if(me&&!s.me){closeBox();page=0;items=[]}me=s.me||null;users=s.users||[];items=s.items||[];broadcast=s.notice||{body:"",version:0};cfg=s.cfg||initial;rev=s.rev||0;
+ if(me&&!s.me){closeBox();page=0;items=[]}me=s.me||null;users=s.users||[];items=s.items||[];notices={deposit:s.notice,withdraw:s.withdrawNotice};cfg=s.cfg||initial;rev=s.rev||0;
  render();loaded=true;$('syncAlert').hidden=true
  }catch(e){
   if(id!==serial)return
