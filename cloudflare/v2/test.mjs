@@ -259,3 +259,15 @@ assert.equal(summaryAccounts.some(u=>'hash' in u||'salt' in u||'password' in u),
 assert.equal((await callRoute('state',{},B.ticket)).data.me.lastSeen,undefined)
 assert.equal(db.prepare('SELECT count(*) n FROM tw2_login_activity').get().n,2)
 console.log('PASS activity limited to administrator, two logged-in profiles')
+const {default:clientService}=await import('../../customer/index.mjs')
+const serviceEnv={WALLET:{fetch:req=>router.fetch(req,env)}}
+const remote=(path,body,session='',origin='https://tw.example')=>clientService.fetch(new Request('https://tw.example/v2/app/'+path,{method:body?'POST':'GET',headers:{Origin:origin,cookie:session,'content-type':'application/json','CF-Connecting-IP':'192.0.2.1'},body:body?JSON.stringify(body):undefined}),serviceEnv)
+for(const name of ['admin/','api/admin','api/overview','api/ownerChat','api/adjust','api/config'])assert.equal((await remote(name,{},O.ticket)).status,404)
+assert.equal((await remote('api/register',{},'','https://other.example')).status,403)
+const newUser=await remote('api/register',{name:'gamma@example.invalid',password:crypto.randomUUID(),display:'Gamma'})
+assert.equal(newUser.status,200)
+const tokenUser=newUser.headers.get('set-cookie').split(';')[0]
+assert.equal((await (await remote('api/state',{},tokenUser)).json()).me.display,'Gamma')
+assert.equal((await (await remote('api/state',{})).json()).me,null)
+assert.equal((await callRoute('overview',{},O.ticket,true)).data.users[0].display,'Gamma')
+console.log('PASS client worker to central account list and private admin isolation')
