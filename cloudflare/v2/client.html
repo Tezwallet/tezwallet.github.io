@@ -148,7 +148,7 @@ nav button{background:none;border:0;border-radius:15px;color:#bcbec9;font-weight
  <div class="tabs"><button class="tab active" id="loginTab" data-i="login">Kirish</button><button class="tab" id="registerTab" data-i="register">Ro‘yxatdan o‘tish</button></div>
  <div id="nameWrap" class="hidden"><label class="field" data-i="name">Ism</label><input class="input" id="fullName" placeholder="Ismingiz"></div>
  <label class="field" data-i="identity">Telefon yoki elektron pochta</label><input class="input" id="identity" placeholder="Telefon, email yoki mavjud ID">
- <label class="field" data-i="password">Parol</label><input class="input" id="password" type="password" placeholder="Kamida 12 ta belgi">
+ <label class="field" data-i="password">Parol</label><input class="input" id="password" autocomplete="new-password" type="password" placeholder="Kamida 12 ta belgi">
  <button class="btn full" id="authBtn" data-i="login">Kirish</button><div id="authMsg" class="small" style="margin-top:12px"></div>
  <div class="notice" data-i="notice">Virtual hamyon. So‘rovlarni admin tekshiradi.</div>
 <button type="button" class="installApp" onclick="installApp()">↓ Ilovani o‘rnatish</button></section>
@@ -293,9 +293,11 @@ let lang='uz';function tr(k){return (words[lang]&&words[lang][k])||words.uz[k]||
 $('lang').onchange=e=>{lang=e.target.value;applyLang();$('authBtn').textContent=tr(registering?'register':'login');if(state.me){renderApp();loadPrices()}};
 const COINS=[['bitcoin','Bitcoin','BTC','₿'],['ethereum','Ethereum','ETH','◆']];
 let state={}, registering=false, epoch=0;
+// A shared link or fresh document must never resume another customer's cookie.
+const pageKey=crypto.randomUUID()
 async function api(op,body={}){
  let res
- try{res=await fetch('/v2/api/'+op,{credentials:'same-origin',cache:'no-store',redirect:'manual',method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}catch{throw Error('Serverga ulanib bo‘lmadi. Internetni tekshirib, sahifani yangilang.')}
+ try{res=await fetch('/v2/api/'+op,{credentials:'same-origin',cache:'no-store',redirect:'manual',method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,pageKey})})}catch{throw Error('Serverga ulanib bo‘lmadi. Internetni tekshirib, sahifani yangilang.')}
  if(!res.headers.get('content-type')?.includes('application/json'))throw Error('Cloudflare Access · Sahifani yangilang');
  const data=await res.json();if(!res.ok)throw Error(data.error);return data
 }
@@ -303,7 +305,7 @@ async function refresh(){
  const id=++epoch, next=await api('state');if(id!==epoch)return;
  const initial=!state.me,changed=!initial&&next.me&&state.items.some((v,i)=>v.trade&&v.status!==next.items[i]?.status);state=next;if(changed&&page==='market')loadMarket();
  if(!state.me){if($('thread').open)$('thread').close();$('modalBg').classList.add('hidden');++serial;marketData=dexData=null;page='home';for(const k of pages)$(k).classList[k==='home'?'remove':'add']('hidden');showAuth();return}
- if(initial){inUSD=false;stats.splice(0,3,50654,24487,1176);renderStats();showApp();loadPrices();nav()}else renderApp()
+ if(initial){if(location.hash)history.replaceState(null,'',location.pathname);inUSD=false;stats.splice(0,3,50654,24487,1176);renderStats();showApp();loadPrices();nav()}else renderApp()
 }
 
 async function send(kind,rev,details,btn){
@@ -327,8 +329,8 @@ $('dollars').onclick=()=>{inUSD=!inUSD;renderApp()}
 function renderApp(){const u=state.me;$('chatNotice').classList.toggle('hidden',!(state.latest>Number(sessionStorage.getItem('seen-v2-false-'+u.uid)||0)));$('balance').textContent=displaySum(u.balance);$('shownUnit').textContent=inUSD?'USD':'UZS';$('dollars').textContent=inUSD?'So‘m ⇄':'USD ⇄';$('welcome').textContent=tr('welcome')+', '+u.display;$('userLabel').textContent=sessionStorage.getItem('contact-v2-'+u.uid)||'ID '+u.uid;$('methodLabel').textContent=state.method||'ID';$('free').textContent=displaySum(free());$('held').textContent=displaySum(u.held);$('myName').textContent=u.display;$('myId').textContent=u.uid;renderHistory();nav()
  const last=state.items.find(x=>x.trade)
  $('orderStatus').textContent=!last?'Virtual savdo · Admin tasdig‘i bilan':esc(last.trade.name||last.trade.symbol)+' · '+(last.status==='pending'?'Tekshiruvda':last.status==='rejected'?'Rad etildi':last.kind==='buy'?'Sotib olindi':'Sotildi')}
-$('loginTab').onclick=()=>{registering=false;$('loginTab').classList.add('active');$('registerTab').classList.remove('active');$('nameWrap').classList.add('hidden');$('authBtn').textContent=tr('login');$('authMsg').textContent=''};
-$('registerTab').onclick=()=>{registering=true;$('registerTab').classList.add('active');$('loginTab').classList.remove('active');$('nameWrap').classList.remove('hidden');$('authBtn').textContent=tr('register');$('authMsg').textContent=''};
+$('loginTab').onclick=()=>{$('password').autocomplete='current-password';$('password').value='';registering=false;$('loginTab').classList.add('active');$('registerTab').classList.remove('active');$('nameWrap').classList.add('hidden');$('authBtn').textContent=tr('login');$('authMsg').textContent=''};
+$('registerTab').onclick=()=>{$('password').autocomplete='new-password';$('password').value='';registering=true;$('registerTab').classList.add('active');$('loginTab').classList.remove('active');$('nameWrap').classList.remove('hidden');$('authBtn').textContent=tr('register');$('authMsg').textContent=''};
 $('authBtn').onclick=async()=>{
  const name=$('identity').value.trim(),password=$('password').value,display=$('fullName').value.trim();
  if(!name||!password)return $('authMsg').textContent=tr('fill');
@@ -544,12 +546,14 @@ setInterval(()=>{
  stats.forEach((v,i)=>{const sign=v>=[51154,24987,1250][i]?-1:v<=[50154,23987,1100][i]?1:Math.random()<.5?-1:1;stats[i]+=sign*(1+Math.floor(Math.random()*(i===2?3:16)))})
  renderStats()
 },1000)
+window.addEventListener('pagehide',()=>{showAuth();$('password').value=$('identity').value=$('fullName').value='';if($('thread').open)$('thread').close();$('modalBg').classList.add('hidden')})
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-refresh().catch(e=>$('authMsg').textContent=e.message);
+showAuth();
 setInterval(()=>{if(state.me&&!document.hidden&&$('modalBg').classList.contains('hidden'))refresh().catch(()=>{})},10000);
 
 applyLang();
-function openRegistrationLink(){if(location.hash==='#register'&&!state.me)$('registerTab').click()}
+function openRegistrationLink(){if(location.hash==='#register'&&state.me){location.reload();return}
+ if(!state.me)$(location.hash==='#login'?'loginTab':'registerTab').click()}
 window.addEventListener('hashchange',openRegistrationLink);openRegistrationLink();
 </script><script>
 let promptInstall

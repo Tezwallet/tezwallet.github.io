@@ -244,7 +244,12 @@ export default {async fetch(req,env){
 
  if(staff&&env.clientOnly)return fail('Ruxsat yo‘q',403)
  const key=staff?'__Host-tw2owner':env.clientOnly?'__Host-tw2app':'__Host-tw2';
- const token=(req.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(key+'='))?.slice(key.length+1)||'';
+ const rawTicket=(req.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(key+'='))?.slice(key.length+1)||'';
+ // Bind the customer session to one loaded document as well as its HttpOnly cookie.
+ const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(v)
+ if(env.clientOnly&&!uuid(b.pageKey))return fail('Sahifani yangilang va hisobingizga kiring.',401)
+ const ticketId=id=>env.clientOnly?'app:'+id+':'+b.pageKey:id
+ const token=uuid(rawTicket)?ticketId(rawTicket):''
  const who=(await q('SELECT name FROM tickets WHERE id=? AND expires>?',token,now).first())?.name||'';
  const admin=staff&&who==='@',user=staff||who==='@'?'':who;
  const cookie=(v,ttl)=>reply({ok:true},200,{'Set-Cookie':key+'='+v+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age='+ttl});
@@ -289,7 +294,7 @@ export default {async fetch(req,env){
  }
  const id=crypto.randomUUID(),ttl=name==='@'?1800:86400;
  await q('DELETE FROM tickets WHERE id=? OR expires<=?',token,now).run();
- const writes=[q('INSERT INTO tickets VALUES(?,?,?)',id,name,now+ttl*1000)]
+ const writes=[q('INSERT INTO tickets VALUES(?,?,?)',ticketId(id),name,now+ttl*1000)]
  if(name!=='@')writes.push(q('INSERT INTO login_activity(uid,signed_in,seen) SELECT uid,?,? FROM profiles WHERE name=? ON CONFLICT(uid) DO UPDATE SET signed_in=excluded.signed_in,seen=excluded.seen',now,now,name))
  await env.DB.batch(writes)
  return cookie(id,ttl)
