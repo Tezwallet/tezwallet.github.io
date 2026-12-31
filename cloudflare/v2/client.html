@@ -491,11 +491,12 @@ function watchNotice(node){
 }
 function openModal(type){
  const rev=state.rev;let choice=0,rail='TRC20'; $('modalBg').classList.remove('hidden');
- $('modalTitle').textContent=type==='deposit'?tr('deposit'):type==='withdraw'?tr('withdraw'):'Admin bilan bog‘lanish';
+ $('modalTitle').textContent=type==='deposit'?(lang==='uz'?'＋ Virtual depozit':tr('deposit')):type==='withdraw'?tr('withdraw'):'Admin bilan bog‘lanish';
  if(type==='support'){ $('modalBg').classList.add('hidden');return talk(state.me.uid) }
  if(type==='deposit'){
-  $('modalBody').innerHTML=`<p class="muted">To‘lov usulini tanlang:</p><div class="tabs" style="margin:12px 0"><button class="tab active" id="payCard">Karta orqali</button><button class="tab" id="payCrypto">Kripto hamyon</button></div><div id="payDetails"></div>`;
+  $('modalBody').innerHTML=`<p class="muted">To‘lov usulini tanlang:</p><div class="tabs" style="margin:12px 0"><button class="tab active" id="payCard">Karta orqali</button><button class="tab" id="payCrypto">Kripto hamyon</button></div><div class="notice" hidden><strong style="color:#ffdc81">Admin xabari</strong><div id="depositNotice" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:9em;overflow:auto;margin-top:5px"></div></div><div id="payDetails"></div>`;
   const details=$('payDetails');
+  watchNotice($('depositNotice'))
   function copyPay(text){
     if(navigator.clipboard && window.isSecureContext){
       navigator.clipboard.writeText(text).then(()=>alert('Nusxa olindi')).catch(()=>alert('Nusxa olish imkoni bo‘lmadi'));
@@ -509,7 +510,7 @@ function openModal(type){
    $('payCard').classList.add('active');$('payCrypto').classList.remove('active');
 
    const list=virtualCards()
-   if(!list.length){details.innerHTML='<div class=notice>Virtual kartalar mavjud emas</div>';return}choice=0;details.innerHTML=`<div class="notice">Virtual kartalar · Simulyator</div>
+   if(!list.length){details.innerHTML='<div class=notice>Virtual kartalar mavjud emas</div>';return}choice=0;details.innerHTML=`
     ${list.map((c,i)=>`<div class="stat"><span class="muted">${esc(c.brand)}</span><b style="font-variant-numeric:tabular-nums">${fmt(c.num)}</b></div><button type="button" class="btn secondary full" id="copy${i}">${esc(c.brand)} raqamini nusxalash</button>`).join('')}
     <label class="field">To‘lov valyutasi</label><select class="input" id="reqCurrency"><option value="USD">USD ($)</option><option value="UZS">So‘m (UZS)</option></select>
     <label class="field">Summa</label><input class="input" id="reqAmount" type="number" min="1" step="any" placeholder="100">
@@ -522,13 +523,12 @@ function openModal(type){
    $('payCrypto').classList.add('active');$('payCard').classList.remove('active');
    const nets=['TRC20','BEP20'].filter(n=>state.cfg[n==='TRC20'?'trc':'bep'])
    if(!nets.length){details.innerHTML='<div class="notice">Kripto usullari o‘chirilgan</div>';return}
-   details.innerHTML=`<div class="notice" hidden><strong style="color:#ffdc81">Admin xabari</strong><div id="cryptoNotice" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:9em;overflow:auto;margin-top:5px"></div></div>
+   details.innerHTML=`
     <label class="field">Virtual USDT tarmog‘i · Simulyatsiya</label><select id="net" class="input">${nets.map(n=>'<option>'+n+'</option>').join('')}</select>
     <label class="field">To‘lov valyutasi</label><select class="input" id="reqCurrency"><option value="USD">USD ($)</option><option value="UZS">So‘m (UZS)</option></select>
     <label class="field">Summa</label><input class="input" id="reqAmount" type="number" min="1" step="any" placeholder="100">
     <div class="notice" id="reqConversion">${'1 USD = '+getRate().toLocaleString('en-US')} UZS · summa ekvivalenti shu yerda chiqadi.</div>
     <button class="btn full" id="paidBtn">Virtual so‘rov yuborish</button>`;
-   watchNotice($('cryptoNotice'))
    bindCurrencyConversion();$('paidBtn').onclick=()=>send('deposit',rev,{rail:$('net').value},$('paidBtn'));
   }
 
