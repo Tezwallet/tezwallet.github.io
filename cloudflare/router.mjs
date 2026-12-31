@@ -12,7 +12,13 @@ export default {async fetch(req,env,ctx){
  const url=new URL(req.url)
  if(url.pathname==='/v2')return Response.redirect(url.origin+'/v2/',302)
  if(!url.pathname.startsWith('/v2/'))return classic.fetch(req,env,ctx)
- if(!req.headers.get('Cf-Access-Authenticated-User-Email'))return new Response('Cloudflare Access orqali kiring.',{status:403})
+ const clientOnly=url.pathname.startsWith('/v2/app/')
+ if(clientOnly){
+  const suffix=url.pathname.slice('/v2/app/'.length)
+  const allowed=req.method==='POST'?/^api\/(register|login|logout|state|market|dex|trade|chat|send|change)$/:/^(|manifest\.webmanifest|sw\.js|icon(180|192|512)\.png)$/
+  if(!allowed.test(suffix))return new Response('Topilmadi',{status:404})
+ }
+ if(!clientOnly&&!req.headers.get('Cf-Access-Authenticated-User-Email'))return new Response('Cloudflare Access orqali kiring.',{status:403})
  if(!env.DB)return new Response('D1 unavailable',{status:503})
  if(!initialized)initialized=(async()=>{
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS tw2_owner_key(id INTEGER PRIMARY KEY, hash TEXT NOT NULL,salt TEXT NOT NULL)').run()
@@ -20,6 +26,6 @@ export default {async fetch(req,env,ctx){
    await env.DB.prepare('INSERT OR IGNORE INTO tw2_owner_key(id,hash,salt) SELECT id,hash,salt FROM owner_key WHERE id=1').run()
  })().catch(err=>{initialized=null;throw err})
  await initialized
- url.pathname=url.pathname.slice(3)
- return next.fetch(new Request(url.toString(),req),{DB:isolated(env.DB),ADMIN_CODE:env.ADMIN_CODE},ctx)
+ url.pathname=url.pathname.slice(clientOnly?7:3)
+ return next.fetch(new Request(url.toString(),req),{DB:isolated(env.DB),clientOnly,ADMIN_CODE:clientOnly?undefined:env.ADMIN_CODE},ctx)
 }}

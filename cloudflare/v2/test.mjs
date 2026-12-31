@@ -219,3 +219,36 @@ attempts=0
 await assert.rejects(retry('review'),/Natija olinmadi/)
 assert.equal(attempts,1)
 console.log('PASS network interruption, no repeat for mutations')
+assert.equal(JSON.parse(await get('/admin.webmanifest')).start_url,'/v2/admin/')
+const routerSource=readFileSync(new URL('../router.mjs',import.meta.url),'utf8').replace(/^import .*$/gm,'').replace('export default','return')
+const router=new Function('next','classic',routerSource)((await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64')+'#router')).default,{fetch(){throw Error('wrong route')}})
+const sendRoute=(path,headers={},data)=>router.fetch(new Request('https://localhost/v2/'+path,{method:data?'POST':'GET',headers:{Origin:'https://localhost','Content-Type':'application/json',...headers},body:data?JSON.stringify(data):undefined}),env)
+const guestView=await (await sendRoute('app/')).text()
+assert.match(guestView,/\/v2\/app\/api\//)
+for(const script of guestView.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(script[1])
+assert.equal((await (await sendRoute('app/manifest.webmanifest')).json()).start_url,'/v2/app/')
+assert.equal((await sendRoute('app/admin/')).status,404)
+assert.equal((await sendRoute('admin/')).status,403)
+const callRoute=async (op,body={},cookie='',staff=false)=>{
+ const res=await sendRoute((staff?'':'app/')+'api/'+op,{cookie,...(staff?ident:{})},body)
+ assert.equal(res.status,200,op)
+ return {ticket:res.headers.get('set-cookie')?.split(';')[0],data:await res.json()}
+}
+const account=(display,name)=>callRoute('register',{display,name,password:crypto.randomUUID()})
+const A=await account('Alfa','alfa@example.invalid')
+assert.equal((await callRoute('state')).data.me,null)
+const B=await account('Beta','beta@example.invalid')
+assert.notEqual(A.ticket,B.ticket)
+for(const [session,name] of [[A,'Alfa'],[B,'Beta']]){
+ const s=(await callRoute('state',{},session.ticket)).data
+ assert.equal(s.me.display,name)
+ assert.equal(s.me.balance,0)
+}
+const O=await callRoute('admin',{code:pin},'',true)
+assert.equal((await sendRoute('app/api/overview',{cookie:O.ticket},{})).status,404)
+assert.deepEqual((await callRoute('overview',{},O.ticket,true)).data.users.map(u=>u.display),['Beta','Alfa'])
+assert.equal((await callRoute('state',{},O.ticket)).data.me,null)
+await callRoute('logout',{},A.ticket)
+assert.equal((await callRoute('state',{},A.ticket)).data.me,null)
+assert.equal((await callRoute('state',{},B.ticket)).data.me.display,'Beta')
+console.log('PASS two separate client devices and restricted admin list on same database')

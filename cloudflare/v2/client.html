@@ -294,7 +294,8 @@ $('lang').onchange=e=>{lang=e.target.value;applyLang();$('authBtn').textContent=
 const COINS=[['bitcoin','Bitcoin','BTC','₿'],['ethereum','Ethereum','ETH','◆']];
 let state={}, registering=false, epoch=0;
 async function api(op,body={}){
- const res=await fetch('/v2/api/'+op,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ let res
+ try{res=await fetch('/v2/api/'+op,{credentials:'same-origin',cache:'no-store',redirect:'manual',method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}catch{throw Error('Serverga ulanib bo‘lmadi. Internetni tekshirib, sahifani yangilang.')}
  if(!res.headers.get('content-type')?.includes('application/json'))throw Error('Cloudflare Access · Sahifani yangilang');
  const data=await res.json();if(!res.ok)throw Error(data.error);return data
 }
@@ -333,7 +334,7 @@ $('authBtn').onclick=async()=>{
  if(!name||!password)return $('authMsg').textContent=tr('fill');
  if(registering&&!display)return $('authMsg').textContent=tr('needName');
  $('authBtn').disabled=true;
- try{++epoch;await api(registering?'register':'login',{name,password,display:registering?display:''});$('password').value='';await refresh();if(state.me&&state.method!=='ID'&&!/^[0-9]{1,6}$/.test(name)){sessionStorage.setItem('contact-v2-'+state.me.uid,name);renderApp()}}
+ try{++epoch;await api(registering?'register':'login',{name,password,display:registering?display:''});$('password').value='';await refresh();if(!state.me)throw Error('Hisob sessiyasi saqlanmadi. Chrome’da cookie fayllariga ruxsat bering.');if(state.me&&state.method!=='ID'&&!/^[0-9]{1,6}$/.test(name)){sessionStorage.setItem('contact-v2-'+state.me.uid,name);renderApp()}}
  catch(e){$('authMsg').textContent=e.message}finally{$('authBtn').disabled=false}
 };
 $('password').onkeydown=e=>{if(e.key==='Enter')$('authBtn').click()};
@@ -543,6 +544,7 @@ setInterval(()=>{
  stats.forEach((v,i)=>{const sign=v>=[51154,24987,1250][i]?-1:v<=[50154,23987,1100][i]?1:Math.random()<.5?-1:1;stats[i]+=sign*(1+Math.floor(Math.random()*(i===2?3:16)))})
  renderStats()
 },1000)
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 refresh().catch(e=>$('authMsg').textContent=e.message);
 setInterval(()=>{if(state.me&&!document.hidden&&$('modalBg').classList.contains('hidden'))refresh().catch(()=>{})},10000);
 
