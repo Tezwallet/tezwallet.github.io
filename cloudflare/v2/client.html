@@ -490,11 +490,12 @@ function watchNotice(node,kind='deposit'){
  sync()
 }
 function openModal(type){
+ const contact=`<a class="btn secondary full" style="display:block;text-align:center;text-decoration:none" href="https://t.me/${state.cfg.support}" target="_blank" rel="noopener">Admin bilan bog‘lanish · Telegram</a>`
  const rev=state.rev;let choice=0,rail='TRC20'; $('modalBg').classList.remove('hidden');
  $('modalTitle').textContent=type==='deposit'?(lang==='uz'?'＋ Virtual depozit':tr('deposit')):type==='withdraw'?tr('withdraw'):'Admin bilan bog‘lanish';
  if(type==='support'){ $('modalBg').classList.add('hidden');return talk(state.me.uid) }
  if(type==='deposit'){
-  $('modalBody').innerHTML=`<p class="muted">To‘lov usulini tanlang:</p><div class="tabs" style="margin:12px 0"><button class="tab active" id="payCard">Karta orqali</button><button class="tab" id="payCrypto">Kripto hamyon</button></div><div class="notice" hidden><strong style="color:#ffdc81">Admin xabari</strong><div id="depositNotice" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:9em;overflow:auto;margin-top:5px"></div></div><div id="payDetails"></div>`;
+  $('modalBody').innerHTML=`<p class="muted">To‘lov usulini tanlang:</p><div class="tabs" style="margin:12px 0"><button class="tab active" id="payCard">Karta orqali</button><button class="tab" id="payCrypto">Kripto hamyon</button></div><div class="notice" hidden><strong style="color:#ffdc81">Admin xabari</strong><div id="depositNotice" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:9em;overflow:auto;margin-top:5px"></div></div><div id="payDetails"></div>${contact}`;
   const details=$('payDetails');
   watchNotice($('depositNotice'))
   function showCard(){
@@ -526,7 +527,7 @@ function openModal(type){
 
   $('payCard').onclick=showCard;$('payCrypto').onclick=showCrypto; if(!state.cfg.cards.length&&(state.cfg.trc||state.cfg.bep))showCrypto();else showCard();return;
  }
- $('modalBody').innerHTML=`<div class="notice" hidden><strong style="color:#ffdc81">Admin xabari</strong><div id="withdrawNotice" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:9em;overflow:auto;margin-top:5px"></div></div><p class="muted">Virtual yechish summasini tanlang.</p><label class="field">Yechish valyutasi</label><select class="input" id="reqCurrency"><option value="USD">USD ($)</option><option value="UZS">So‘m (UZS)</option></select><label class="field">Yechiladigan summa</label><input class="input" id="reqAmount" type="number" min="1" step="any" placeholder="100"><div class="notice" id="reqConversion">1 USD = '+getRate().toLocaleString('en-US')+' UZS</div><label class="field">Virtual karta</label><select id="brand" class="input"><option>HUMO</option><option>VISA</option><option>Uzcard</option><option>Mastercard</option></select><input class="input" id="reqNote" inputmode="numeric" maxlength="4" placeholder="Oxirgi 4 raqam"><button class="btn full" id="sendRequest">Yechish so‘rovini yuborish</button><a class="btn secondary full" style="display:block;text-align:center;text-decoration:none" href="https://t.me/${state.cfg.support}" target="_blank" rel="noopener">Admin bilan bog‘lanish · Telegram</a>`;
+ $('modalBody').innerHTML=`<div class="notice" hidden><strong style="color:#ffdc81">Admin xabari</strong><div id="withdrawNotice" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:9em;overflow:auto;margin-top:5px"></div></div><p class="muted">Virtual yechish summasini tanlang.</p><label class="field">Yechish valyutasi</label><select class="input" id="reqCurrency"><option value="USD">USD ($)</option><option value="UZS">So‘m (UZS)</option></select><label class="field">Yechiladigan summa</label><input class="input" id="reqAmount" type="number" min="1" step="any" placeholder="100"><div class="notice" id="reqConversion">1 USD = '+getRate().toLocaleString('en-US')+' UZS</div><label class="field">Virtual karta</label><select id="brand" class="input"><option>HUMO</option><option>VISA</option><option>Uzcard</option><option>Mastercard</option></select><input class="input" id="reqNote" inputmode="numeric" maxlength="4" placeholder="Oxirgi 4 raqam"><button class="btn full" id="sendRequest">Yechish so‘rovini yuborish</button>${contact}`;
  watchNotice($('withdrawNotice'),'withdraw')
  bindCurrencyConversion();$('sendRequest').onclick=()=>{const last4=$('reqNote').value;if(!/^[0-9]{4}$/.test(last4))return alert('Oxirgi 4 raqamni kiriting');send('withdraw',rev,{rail:'card',last4,brand:$('brand').value},$('sendRequest'))}
 }

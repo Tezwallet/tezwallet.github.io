@@ -336,7 +336,7 @@ assert.doesNotMatch(guestView,/Virtual kartalar · Simulyator/)
 const formCode=guestView.slice(guestView.indexOf('function openModal(type)'),guestView.indexOf('function bindCurrencyConversion()'))
 const elMap={},el=id=>elMap[id]??={classList:{add(){},remove(){}}}
 let watched=0
-const form=new Function('$','state','lang','watchNotice','virtualCards','bindCurrencyConversion','esc','fmt','getRate','return '+formCode)(el,{cfg:{cards:[1],trc:true}},'uz',node=>{assert.equal(node,el('depositNotice'));watched++},()=>[{brand:'HUMO',num:'0000000000000001'}],()=>{},String,String,()=>12500)
+const form=new Function('$','state','lang','watchNotice','virtualCards','bindCurrencyConversion','esc','fmt','getRate','return '+formCode)(el,{cfg:{cards:[1],trc:true,support:'TezWallet'}},'uz',node=>{assert.equal(node,el('depositNotice'));watched++},()=>[{brand:'HUMO',num:'0000000000000001'}],()=>{},String,String,()=>12500)
 form('deposit')
 assert.match(el('payDetails').innerHTML,/HUMO/)
 el('payCrypto').onclick()
@@ -361,3 +361,18 @@ assert.doesNotMatch(formCode,/copyPay|raqamini nusxalash/)
 assert.match(guestView,/id="withdrawNotice"/)
 assert.match(dashboard,/Yechish · Admin xabari/)
 console.log('PASS separate notices for two users and removal of copy controls')
+const checkContact=()=>assert.equal(el('modalBody').innerHTML.split('href="https://t.me/TezWallet"').length,2)
+checkContact()
+el('payCrypto').onclick()
+checkContact()
+assert.match(el('modalBody').innerHTML,/id="payDetails"><\/div><a .*Admin bilan bog‘lanish · Telegram/)
+await publish('01.01.2027 soat 12:45',4)
+await sayW('15 daqiqa. 100 000 so‘m.',2)
+for(const [t,k] of [[tokenUser,gammaPage],[moreCookie,newPage]]){
+ assert.equal((await news(t,k)).body,'01.01.2027 soat 12:45')
+ assert.equal((await wnews(t,k)).body,'15 daqiqa. 100 000 so‘m.')
+}
+for(const text of ['1234 5678 9012 3456','1234567890123','https://example.com']){
+ assert.equal((await sendRoute('api/publishNotice',{...ident,cookie:O.ticket},{kind:'withdraw',version:3,text})).status,400)
+}
+console.log('PASS deposit Telegram contact on both tabs, numeric notices and validation')
