@@ -478,28 +478,43 @@ export default {async fetch(req,env){
  const {cfg,rev}=await readConfig(q,admin)
  if(op==='assetQuote'||op==='assetGrant'){
   if(!admin)return fail('Faqat admin',403)
-  const {uid,symbol,nonce,amount}=b
+  const {uid,symbol,nonce}=b
+  let amount=b.amount
+  if(!Number.isSafeInteger(uid)||!await q('SELECT uid FROM profiles WHERE uid=? AND uid NOT IN (SELECT uid FROM locked_users)',uid).first())return fail('ID topilmadi',409)
+  if(op==='assetQuote'&&symbol===undefined){
+   const snap=b.dex?await dex(q,uid):await prices(q)
+   const assets=Object.entries(snap.quotes).filter(([k,x])=>(symbols.includes(k)||k==='XAUUSD'||dexKey.test(k))&&x.p>0&&!x.old&&Date.now()-x.at<=900000)
+    .map(([key,x])=>({key,name:x.name||key}))
+   return reply({assets})
+  }
   if(!Number.isSafeInteger(uid)||typeof symbol!=='string'||!(symbols.includes(symbol)||symbol==='XAUUSD'||dexKey.test(symbol)))return fail()
   const position=await q('SELECT total FROM tw2_portfolio WHERE uid=? AND symbol=? AND total>0',uid,symbol).first()
-  if(!position)return fail('Aktiv topilmadi',409)
+  
   if(op==='assetQuote'){
    const snap=dexKey.test(symbol)?await dex(q,uid):await prices(q)
    const x=snap.quotes[symbol]
    if(!x||x.old||Date.now()-x.at>900000)return fail('Narx eskirgan. Bozorni yangilang.',409)
-   return reply({quote:snap.id,usd:x.p,rate:cfg.rate,rev,total:position.total})
+   return reply({quote:snap.id,usd:x.p,rate:cfg.rate,rev,total:position?.total??0})
   }
-  if(!uuid(nonce)||!Number.isSafeInteger(amount)||amount<1||amount>1e11||typeof b.quote!=='string'||b.rev!==rev)return fail()
+  if(!uuid(nonce)||!Number.isSafeInteger(b.total)||b.total<0||typeof b.quote!=='string'||b.rev!==rev)return fail()
   const snap=await q('SELECT * FROM market_snap WHERE id=?',b.quote).first()
   const x=snap&&JSON.parse(snap.data)[symbol]
   if(!x||x.old||snap.created<now-90000||x.at<now-900000)return fail('Narx eskirgan. Bozorni yangilang.',409)
-  const qty=Math.floor(amount*scale/(x.p*cfg.rate))
+  const byUnits=b.units!==undefined
+  if(byUnits){
+   if(amount!==undefined||!Number.isSafeInteger(b.units)||b.units<1)return fail()
+   amount=Math.round(b.units*x.p*cfg.rate/scale)
+  }
+  if(!Number.isSafeInteger(amount)||amount<1||amount>1e11)return fail('Summa yoki miqdorni tekshiring')
+  const qty=byUnits?b.units:Math.floor(amount*scale/(x.p*cfg.rate))
   if(!Number.isSafeInteger(qty)||qty<1||qty>9e15)return fail('Summa yoki miqdorni tekshiring')
   const method=JSON.stringify({symbol,name:x.name||symbol,qty,usd:x.p,source:x.source,at:x.at,grant:true})
   const res=await q(`INSERT OR IGNORE INTO tw2_asset_grants(nonce,uid,symbol,qty,method,rate,amount,created)
-   SELECT ?,uid,symbol,?,?,?,?,? FROM tw2_portfolio
-   WHERE uid=? AND symbol=? AND total>0 AND total=? AND total+?<=9000000000000000
+   SELECT ?,uid,?,?,?,?,?,? FROM profiles
+   WHERE uid=? AND COALESCE((SELECT total FROM tw2_portfolio WHERE uid=profiles.uid AND symbol=?),0)=?
+   AND ?+?<=9000000000000000
    AND uid NOT IN (SELECT uid FROM locked_users) AND (SELECT rev FROM prefs WHERE id=1)=?`,
-   nonce,qty,method,cfg.rate,amount,now,uid,symbol,b.total,qty,rev).run()
+   nonce,symbol,qty,method,cfg.rate,amount,now,uid,symbol,b.total,b.total,qty,rev).run()
   return res.meta.changes?reply({ok:true,qty}):fail('Sahifani yangilang',409)
  }
  if(op==='publishNotice'){

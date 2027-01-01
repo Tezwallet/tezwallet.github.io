@@ -836,4 +836,54 @@ console.log('PASS free-form message through both controllers, isolated DB and si
  await fromApp('trade',{symbol,side:'sell',quote:latest.id,units:added.qty,rev:after.rev,nonce:crypto.randomUUID()})
  assert.equal((await fromApp('market')).positions.find(x=>x.symbol===symbol).available,price.total)
  console.log('PASS admin XAUUSD grant at server rate, balance preserved, duplicate, sale, isolation')
+ const fresh=await account('Fresh','fresh@example.invalid')
+ const client=async(op,data={})=>(await callRoute(op,data,fresh.ticket)).data
+ const who=(await client('state')).me.uid
+ const list=await adminCall('assetQuote',{uid:who})
+ assert.ok(list.assets.some(a=>a.key==='BTC'),JSON.stringify(list).slice(0,250))
+ const init=await adminCall('assetQuote',{uid:who,symbol:'BTC'})
+ assert.equal(init.total,0)
+ const first={...init,uid:who,symbol:'BTC',units:123456,nonce:crypto.randomUUID()}
+ assert.equal((await adminCall('assetGrant',first)).qty,123456)
+ assert.equal((await sendRoute('api/assetGrant',{cookie:O.ticket,...ident},{...first,nonce:crypto.randomUUID()})).status,409)
+ assert.equal((await client('state')).me.balance,0)
+ const book=await client('market')
+ assert.equal(book.positions.find(x=>x.symbol==='BTC').available,123456)
+ await client('trade',{symbol:'BTC',side:'sell',units:123456,quote:book.id,nonce:crypto.randomUUID(),rev:init.rev})
+ const sale=(await adminCall('overview')).items.find(x=>x.uid===who&&x.kind==='sell')
+ assert.equal(sale.status,'pending')
+ assert.equal((await client('state')).me.balance,0)
+ await adminCall('review',{id:sale.id,uid:who,status:'approved'})
+ assert.ok(sale.delta>0)
+ assert.equal((await client('state')).me.balance,sale.delta)
+ const gold=await adminCall('assetQuote',{uid:who,symbol:'XAUUSD'})
+ assert.equal(gold.total,0)
+ assert.ok((await adminCall('assetGrant',{...gold,uid:who,symbol:'XAUUSD',amount:2500000,nonce:crypto.randomUUID()})).qty>0)
+ assert.equal((await client('state')).me.balance,sale.delta)
+ console.log('PASS first BTC grant without purchase, stale submission, full sale and first XAUUSD by UZS')
+}
+{
+ const html=readFileSync(new URL('panel.html',import.meta.url),'utf8')
+ const controls={},get=id=>controls[id]??={selectedIndex:0,value:'',isConnected:true,replaceChildren(){this.value=''},add(o){this.value=o.value;this.selectedOptions=[o]}}
+ let sent,save
+ const mock=async(op,d)=>{
+  if(op==='assetGrant'){sent=d;return {qty:d.units}}
+  return d.symbol?{quote:'a',usd:100,rate:12500,total:0,rev:1}:{assets:[{key:d.dex?'dex:base:abc123':'BTC',name:'BTC'}]}
+ }
+ const run=Function('$','box','api','Option','crypto',`const document={documentElement:{lang:'uz'}},users=[{uid:7,display:'Test'}],esc=String,uz=String;let flash;`+html.slice(html.indexOf('async function addVirtualAsset'),html.indexOf('function accountAssets'))+';return addVirtualAsset')(get,(_,h,f)=>save=f,mock,class{constructor(textContent,value){Object.assign(this,{textContent,value})}},crypto)
+ await run(7,null)
+ get('grantGroup').selectedIndex=1
+ await get('grantGroup').onchange()
+ await new Promise(r=>setImmediate(r))
+ assert.equal(get('grantSymbol').value,'dex:base:abc123')
+ get('grantGroup').selectedIndex=0
+ get('grantGroup').onchange()
+ await new Promise(r=>setImmediate(r))
+ get('grantMode').selectedIndex=1
+ get('grantAmount').value='0,25'
+ await save()
+ assert.equal(sent.symbol,'BTC')
+ assert.equal(sent.units,25000000)
+ assert.equal(sent.uid,7)
+ console.log('PASS admin symbol selector, DEX switching, decimal quantity and target user')
 }

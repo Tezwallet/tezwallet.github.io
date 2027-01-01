@@ -458,24 +458,70 @@ function accountPortfolios(items){
 }
 async function addVirtualAsset(uid,symbol,button){
  const person=users.find(u=>u.uid===uid)
- if(!person||person.blocked)return
- button.disabled=true
- try{
-  const quote=await api('assetQuote',{uid,symbol})
-  if($('modal').open||page!==1)return
-  const nonce=crypto.randomUUID()
-  const name=items.find(x=>x.uid===uid&&x.trade?.symbol===symbol)?.trade.name||symbol
-  const units=x=>(x/1e8).toFixed(8).replace(/\.?0+$/,'')
-  box('Virtual aktiv qo‘shish','<b data-raw>ID '+uid+' · '+esc(person.display)+' · '+esc(name)+'</b><p data-raw>'+esc(symbol)+' · $'+quote.usd+' · 1 USD = '+uz(quote.rate)+'</p><p>So‘m balansi o‘zgarmaydi</p><label>Summa (UZS)<input id="grantAmount" type="number" inputmode="numeric" name="amount" min="1" max="100000000000" step="1" required></label><p id="grantPreview" data-raw></p>',async d=>{
-   const result=await api('assetGrant',{uid,symbol,nonce,quote:quote.quote,total:quote.total,rev:quote.rev,amount:Number(d.amount)})
-   flash='ID '+uid+' · +'+units(result.qty)+' '+name
+ if(!person||person.blocked||$('modal').open)return
+ const languages=['uz','ru','kk','tg','ky','en']
+ const tr=(...v)=>v[languages.indexOf(document.documentElement.lang)]||v[0]
+ const units=x=>(x/1e8).toFixed(8).replace(/\.?0+$/,'')
+ const nonce=crypto.randomUUID()
+ let quote,seq=0
+ box(tr('Virtual aktiv qo‘shish','Добавить виртуальный актив','Виртуалды актив қосу','Иловаи дороии виртуалӣ','Виртуалдык актив кошуу','Add virtual asset'),
+  '<b data-raw>ID '+uid+' · '+esc(person.display)+'</b><p>So‘m balansi o‘zgarmaydi</p>'+
+  '<select id="grantGroup" aria-label="Bozor"><option>Kripto · XAUUSD</option><option>DEX</option></select>'+
+  '<label>Aktiv<select id="grantSymbol" required></select></label><p data-raw id="grantPrice"></p>'+
+  '<select id="grantMode" aria-label="Miqdor"><option>Summa (UZS)</option><option>Miqdor</option></select>'+
+  '<input id="grantAmount" aria-label="Miqdor" inputmode="decimal" placeholder="0" required><p id="grantPreview" data-raw></p>',async()=>{
+   const values=preview()
+   if(!values)throw Error('Summa yoki miqdorni tekshiring')
+   const result=await api('assetGrant',{uid,symbol:select.value,nonce,quote:quote.quote,total:quote.total,rev:quote.rev,...values})
+   flash='ID '+uid+' · +'+units(result.qty)+' '+select.selectedOptions[0].textContent
   },'Tasdiqlash')
-  const input=$('grantAmount')
-  input.oninput=()=>{
-   const extra=Math.floor(Number(input.value)*1e8/(quote.usd*quote.rate))
-   $('grantPreview').textContent=extra>0?units(quote.total)+' + '+units(extra)+' → '+units(quote.total+extra)+' '+name:''
-  }
- }catch(e){alert(e.message)}finally{button.disabled=false}
+ const select=$('grantSymbol'),input=$('grantAmount'),mode=$('grantMode'),group=$('grantGroup'),submit=$('submit')
+ function preview(){
+  const out=$('grantPreview')
+  out.textContent=''
+  submit.disabled=true
+  if(!quote)return
+  const raw=input.value.trim().replace(',','.')
+  const byQty=mode.selectedIndex===1
+  if(!(byQty?/^\d+(?:\.\d{1,8})?$/:/^\d+$/).test(raw))return
+  const price=quote.usd*quote.rate
+  const extra=byQty?Math.round(Number(raw)*1e8):Math.floor(Number(raw)*1e8/price)
+  const amount=byQty?Math.round(extra*price/1e8):Number(raw)
+  if(extra<1||quote.total+extra>9e15||amount<1||amount>1e11){out.textContent='Summa yoki miqdorni tekshiring';return}
+  out.textContent=units(quote.total)+' + '+units(extra)+' → '+units(quote.total+extra)+' '+select.selectedOptions[0].textContent+' · '+uz(amount)
+  submit.disabled=false
+  return byQty?{units:extra}:{amount}
+ }
+ async function load(list=false){
+  const id=++seq,active=()=>id===seq&&select.isConnected
+  quote=null
+  input.value=''
+  preview()
+  $('error').textContent=''
+  $('grantPrice').textContent='…'
+  if(list)select.replaceChildren()
+  try{
+   if(list){
+    const {assets}=await api('assetQuote',{uid,dex:group.selectedIndex===1})
+    if(!active())return
+    for(const {key,name} of assets)select.add(new Option(key.startsWith('dex:')?name+' · '+key.split(':')[1]+' …'+key.slice(-6):key,key))
+    if(symbol)select.value=symbol
+    symbol=null
+   }
+   if(!select.value)throw Error('Narx eskirgan. Bozorni yangilang.')
+   const data=await api('assetQuote',{uid,symbol:select.value})
+   if(!active())return
+   quote=data
+   $('grantPrice').textContent='$'+data.usd+' · 1 USD = '+uz(data.rate)
+   preview()
+  }catch(e){if(active()){$('grantPrice').textContent='';$('error').textContent=e.message}}
+ }
+ input.oninput=preview
+ mode.onchange=()=>{input.value='';preview()}
+ group.selectedIndex=symbol?.startsWith('dex:')?1:0
+ group.onchange=()=>{symbol=null;load(true)}
+ select.onchange=()=>load()
+ await load(true)
 }
 function accountAssets(list=[],user){
  if(!list.length)return ''
@@ -493,7 +539,7 @@ function accountAssets(list=[],user){
 function rows(){
  const grouped=page===1?accountPortfolios(items):null;
  const match=x=>!filterId||String(x.uid)===filterId;
- $('rows').innerHTML=page===0?entries(items.filter(x=>match(x)&&(!filterState||x.status===filterState)),true):users.filter(match).map(x=>'<div class="line"><div class="row"><b>ID '+x.uid+' · <span data-raw>'+esc(x.display)+'</span></b><i>'+uz(x.balance)+'</i></div><small>Band · '+uz(x.held)+'</small>'+accountAssets(grouped.get(x.uid),x)+activityInfo(x)+(x.blocked?'<p class="danger">Bloklangan</p>':'<button class="wide" onclick="adjust('+x.uid+')">Hisobni o‘zgartirish</button>')+'<button class="wide" onclick="talk('+x.uid+',true)">'+(x.latest>Number(sessionStorage.getItem('seen-v2-r1-true-'+x.uid)||0)?'● Yangi xabar · ':'')+'Chat · ID '+x.uid+'</button><div class="manage"><button onclick="manage('+x.uid+',false)">Ismni o‘zgartirish</button><button class="danger" onclick="manage('+x.uid+',true)">'+(x.blocked?'Blokdan chiqarish':'Bloklash')+'</button></div></div>').join('')||'ID topilmadi'
+ $('rows').innerHTML=page===0?entries(items.filter(x=>match(x)&&(!filterState||x.status===filterState)),true):users.filter(match).map(x=>'<div class="line"><div class="row"><b>ID '+x.uid+' · <span data-raw>'+esc(x.display)+'</span></b><i>'+uz(x.balance)+'</i></div><small>Band · '+uz(x.held)+'</small>'+(x.blocked?'':'<button class="wide" onclick="addVirtualAsset('+x.uid+',null,this)">＋ Virtual aktiv qo‘shish</button>')+accountAssets(grouped.get(x.uid),x)+activityInfo(x)+(x.blocked?'<p class="danger">Bloklangan</p>':'<button class="wide" onclick="adjust('+x.uid+')">Hisobni o‘zgartirish</button>')+'<button class="wide" onclick="talk('+x.uid+',true)">'+(x.latest>Number(sessionStorage.getItem('seen-v2-r1-true-'+x.uid)||0)?'● Yangi xabar · ':'')+'Chat · ID '+x.uid+'</button><div class="manage"><button onclick="manage('+x.uid+',false)">Ismni o‘zgartirish</button><button class="danger" onclick="manage('+x.uid+',true)">'+(x.blocked?'Blokdan chiqarish':'Bloklash')+'</button></div></div>').join('')||'ID topilmadi'
 }
 function review(id){
  const x=items.find(a=>a.id===id),u=users.find(a=>a.uid===x.uid);
