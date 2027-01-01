@@ -133,7 +133,7 @@ async function talk(uid,staffSide=false){
    if(previous===str)return
    const bottom=!previous||log.scrollHeight-log.scrollTop-log.clientHeight<60||action!=='read'
    previous=str;last=rows.at(-1)?.id||0
-   sessionStorage.setItem('seen-v2-'+staffSide+'-'+uid,String(last))
+   sessionStorage.setItem('seen-v2-r1-'+staffSide+'-'+uid,String(last))
    if(!staffSide)$('chatNotice').classList.add('hidden')
    const current=new Set(rows.map(r=>r.id))
    for(const [id,old] of bubbles)if(!current.has(id)){old.node.remove();bubbles.delete(id)}
@@ -493,7 +493,7 @@ function accountAssets(list=[],user){
 function rows(){
  const grouped=page===1?accountPortfolios(items):null;
  const match=x=>!filterId||String(x.uid)===filterId;
- $('rows').innerHTML=page===0?entries(items.filter(x=>match(x)&&(!filterState||x.status===filterState)),true):users.filter(match).map(x=>'<div class="line"><div class="row"><b>ID '+x.uid+' · <span data-raw>'+esc(x.display)+'</span></b><i>'+uz(x.balance)+'</i></div><small>Band · '+uz(x.held)+'</small>'+accountAssets(grouped.get(x.uid),x)+activityInfo(x)+(x.blocked?'<p class="danger">Bloklangan</p>':'<button class="wide" onclick="adjust('+x.uid+')">Hisobni o‘zgartirish</button>')+'<button class="wide" onclick="talk('+x.uid+',true)">'+(x.latest>Number(sessionStorage.getItem('seen-v2-true-'+x.uid)||0)?'● Yangi xabar · ':'')+'Chat · ID '+x.uid+'</button><div class="manage"><button onclick="manage('+x.uid+',false)">Ismni o‘zgartirish</button><button class="danger" onclick="manage('+x.uid+',true)">'+(x.blocked?'Blokdan chiqarish':'Bloklash')+'</button></div></div>').join('')||'ID topilmadi'
+ $('rows').innerHTML=page===0?entries(items.filter(x=>match(x)&&(!filterState||x.status===filterState)),true):users.filter(match).map(x=>'<div class="line"><div class="row"><b>ID '+x.uid+' · <span data-raw>'+esc(x.display)+'</span></b><i>'+uz(x.balance)+'</i></div><small>Band · '+uz(x.held)+'</small>'+accountAssets(grouped.get(x.uid),x)+activityInfo(x)+(x.blocked?'<p class="danger">Bloklangan</p>':'<button class="wide" onclick="adjust('+x.uid+')">Hisobni o‘zgartirish</button>')+'<button class="wide" onclick="talk('+x.uid+',true)">'+(x.latest>Number(sessionStorage.getItem('seen-v2-r1-true-'+x.uid)||0)?'● Yangi xabar · ':'')+'Chat · ID '+x.uid+'</button><div class="manage"><button onclick="manage('+x.uid+',false)">Ismni o‘zgartirish</button><button class="danger" onclick="manage('+x.uid+',true)">'+(x.blocked?'Blokdan chiqarish':'Bloklash')+'</button></div></div>').join('')||'ID topilmadi'
 }
 function review(id){
  const x=items.find(a=>a.id===id),u=users.find(a=>a.uid===x.uid);

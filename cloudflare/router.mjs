@@ -3,11 +3,11 @@ import next from './v2/worker.mjs'
 
 // Use a separate namespace in the existing Access-protected D1 binding.
 // Rewrite only the static SQL templates. Bound customer values never pass through here.
-const names=/\b(login_activity|owner_key|member_cards|locked_users|profiles|tickets|prefs|attempts|requests|applied_changes|market_snap|tw2_asset_grants|tw2_portfolio|tw2_activity|holdings|accounts|messages|messages_uid|by_uid)\b/g
+const names=/\b(login_activity|owner_key|member_cards|locked_users|profiles|tickets|prefs|attempts|requests|applied_changes|market_snap|tw2_mt|tw2_asset_grants|tw2_portfolio|tw2_activity|holdings|accounts|messages|messages_uid|by_uid)\b/g
 // One-time fresh V2 account set. Keep the previous tables offline and preserve
 // owner credentials, settings, notices, rate limits and cached market data.
-const accountTables=new Set(['login_activity','member_cards','locked_users','profiles','tickets','requests','applied_changes','tw2_asset_grants','tw2_portfolio','tw2_activity','holdings','accounts','messages','messages_uid','by_uid'])
-const tableName=name=>(accountTables.has(name)?'tw2_fresh_':'tw2_')+name
+const accountTables=new Set(['login_activity','member_cards','locked_users','profiles','tickets','requests','applied_changes','tw2_mt','tw2_asset_grants','tw2_portfolio','tw2_activity','holdings','accounts','messages','messages_uid','by_uid'])
+const tableName=name=>(accountTables.has(name)?'tw2_reset_20270101_a_':'tw2_')+name
 function isolated(db){
  return {prepare(sql){return db.prepare(sql.replace(names,tableName))},batch(items){return db.batch(items)}}
 }
