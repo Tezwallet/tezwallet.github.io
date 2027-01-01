@@ -152,7 +152,7 @@ window.addEventListener('beforeinstallprompt',e=>{
 .installHelp{margin:0 0 14px;padding:12px 14px;line-height:1.6;text-align:left;font-size:14px;background:#10151e;border-radius:12px;color:#e3e5ec;overflow-wrap:anywhere}
 @media(display-mode:standalone){#authView>.installApp,.installApp{display:none}}</style><style>
 #miniGraph{box-sizing:border-box;height:112px;overflow:hidden;border:1px solid #ffffff17;border-radius:14px;background:#10131b;padding:8px 10px;margin:4px 0 10px;font-variant-numeric:tabular-nums}
-#chartCard{scroll-margin:12px 0 90px;padding:13px;margin:12px 0}.tradeBalance{border-top:1px solid #ffffff1c;margin-top:12px;padding-top:12px}.tradeBalance .flex{font-size:14px;gap:6px;flex-wrap:wrap}.tradeBalance .btn{padding:13px 5px}#chartPick{width:54%;min-width:0;margin:0;padding:9px;font-weight:700;color:#ffda79}#boardPrice{overflow-wrap:anywhere}#boardGraph{margin-top:10px;min-height:140px;font-variant-numeric:tabular-nums}#boardGraph .plot{display:flex;align-items:stretch;gap:4px}#boardGraph .axis{display:flex;flex-direction:column;justify-content:space-between;padding:3px 0;font-size:10px;color:#bfc7d3;text-align:right}#boardGraph svg{min-width:0;height:104px;display:block}#miniGraph svg{display:block}
+#chartCard{scroll-margin:12px 0 90px;padding:13px;margin:12px 0}.tradeBalance{border-top:1px solid #ffffff1c;margin-top:12px;padding-top:12px}.tradeBalance .flex{font-size:14px;gap:6px;flex-wrap:wrap}.tradeBalance .btn{padding:13px 5px}.pfItem{margin:10px 0 4px;padding:11px 12px;border:1px solid #ffffff18;background:#0e1119;border-radius:14px;font-variant-numeric:tabular-nums}.pfLine{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:3px 8px;color:#abb6c7;font-size:12px;line-height:1.55;overflow-wrap:anywhere}.pfLine+.pfLine{margin-top:4px}.pfLine strong{font-size:15px;color:#fff}.pfLine b{color:#f6f7fc;font-size:13px}.pfTag{font-weight:700;font-size:11px;padding:3px 8px;border-radius:8px;background:#ffd77814}.pfTag.ok{background:#59e1bb14;color:#75e5be}.pfTag.wait{color:#ffda79}#chartPick{width:54%;min-width:0;margin:0;padding:9px;font-weight:700;color:#ffda79}#boardPrice{overflow-wrap:anywhere}#boardGraph{margin-top:10px;min-height:140px;font-variant-numeric:tabular-nums}#boardGraph .plot{display:flex;align-items:stretch;gap:4px}#boardGraph .axis{display:flex;flex-direction:column;justify-content:space-between;padding:3px 0;font-size:10px;color:#bfc7d3;text-align:right}#boardGraph svg{min-width:0;height:104px;display:block}#miniGraph svg{display:block}
 .graphLegend,.graphEmpty{display:flex;align-items:center;justify-content:space-between;color:#bfc7d3;font-size:clamp(9px,2.7vw,11px);gap:4px;line-height:17px}
 .graphLegend span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .graphEmpty{height:72px;justify-content:center;font-size:13px}
@@ -184,7 +184,7 @@ window.addEventListener('beforeinstallprompt',e=>{
   <div class="demo-stat"><div class="k">Hozir onlayn (namunaviy)</div><div class="v" id="demoOnline">1.176</div><div class="hint">Namunaviy ko‘rsatkich</div></div>
  </div>
  <div class="grid">
-  <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><span class="eyebrow" data-i="balance">Virtual balans</span><span class="pill" data-i="virtual">● Virtual hisob</span></div><div class="balance" id="balance">0 so‘m</div><button type="button" class="pill" style="color:#ffe095;font:inherit;cursor:pointer;min-height:42px;padding:8px 17px" id="dollars">USD ⇄</button><div class="eyebrow" id="welcome"></div>
+  <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><span class="eyebrow" data-i="balance">Virtual balans</span><span class="pill" data-i="virtual">● Virtual hisob</span></div><div class="balance" id="balance">0 so‘m</div><button type="button" class="pill" style="color:#ffe095;font:inherit;cursor:pointer;min-height:42px;padding:8px 17px" id="dollars">USD ⇄</button><div id="homePortfolio" hidden></div><div class="eyebrow" id="welcome"></div>
    <div class="actions"><button class="btn" data-modal="deposit" data-i="deposit">＋ Depozit</button><button class="btn secondary" data-modal="withdraw" data-i="withdraw">↗ Yechish</button><button class="btn secondary" type="button" onclick="talk(state.me.uid)">Chat</button></div><a class="btn secondary full telegram" href="https://t.me/TezWallet" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;margin-top:10px"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="#ffda79"><path d="M21.7 3.2 2.5 10.6q-2.1.9.1 1.6l4.8 1.5 11-7q.9-.5.3.2L9.8 15l-.3 4.7 3-2.9 5.2 3.8q1.5 1 1.9-.8l3.2-15.5q.3-1.6-1.1-1.1Z"/></svg><span data-i="support">Admin bilan bog‘lanish</span></a>
   </div>
   <div class="card"><div class="sectionhead" style="margin:0 0 10px"><h2 data-i="account">Hisob ma’lumotlari</h2></div><div class="stat"><span class="muted" data-i="accountType">Hisob turi</span><b data-i="virtual">Virtual</b></div><div class="stat"><span class="muted" data-i="currency">Valyuta</span><b id="shownUnit">UZS</b></div><div class="stat"><span class="muted" data-i="status">Holat</span><b class="up" data-i="active">Faol</b></div><div class="stat"><span class="muted" data-i="user">Foydalanuvchi</span><b id="userLabel">—</b></div></div>
@@ -200,7 +200,7 @@ window.addEventListener('beforeinstallprompt',e=>{
 <div class="flex"><select id="chartPick" class="input" aria-label="Aktiv"><option value="BTC">BTC / USD</option></select><div class="right"><b id="boardPrice">—</b><div class="small" id="boardStamp"></div></div></div>
 <div id="boardGraph" role="img" aria-label="Narx grafigi"></div>
 <div class="tradeBalance"><div class="flex"><span class="muted">Mavjud virtual balans</span><b id="free"></b></div>
-<div class="pair"><button class="btn" id="buy">Sotib olish</button><button class="btn secondary" id="sell">Sotish</button></div>
+<div id="marketPortfolio" hidden></div><div class="pair"><button class="btn" id="buy">Sotib olish</button><button class="btn secondary" id="sell">Sotish</button></div>
 <div class="small" id="orderStatus" role="status"></div></div>
 </div>
 <div id="assets"></div>
@@ -378,9 +378,10 @@ function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 let inUSD=false
 const displaySum=n=>inUSD?money(n/getRate()):uzs(n)
 $('dollars').onclick=()=>{inUSD=!inUSD;renderApp()}
-function renderApp(){const u=state.me;$('chatNotice').classList.toggle('hidden',!(state.latest>Number(sessionStorage.getItem('seen-v2-false-'+u.uid)||0)));$('balance').textContent=displaySum(u.balance);$('shownUnit').textContent=inUSD?'USD':'UZS';$('dollars').textContent=inUSD?'So‘m ⇄':'USD ⇄';$('welcome').textContent=tr('welcome')+', '+u.display;$('userLabel').textContent=sessionStorage.getItem('contact-v2-'+u.uid)||'ID '+u.uid;$('methodLabel').textContent=state.method||'ID';$('free').textContent=displaySum(free());$('held').textContent=displaySum(u.held);$('myName').textContent=u.display;$('myId').textContent=u.uid;renderHistory();nav()
+function renderApp(){const u=state.me;$('chatNotice').classList.toggle('hidden',!(state.latest>Number(sessionStorage.getItem('seen-v2-false-'+u.uid)||0)));$('balance').textContent=displaySum(u.balance);$('shownUnit').textContent=inUSD?'USD':'UZS';$('dollars').textContent=inUSD?'So‘m ⇄':'USD ⇄';$('welcome').textContent=tr('welcome')+', '+u.display;$('userLabel').textContent=sessionStorage.getItem('contact-v2-'+u.uid)||'ID '+u.uid;$('methodLabel').textContent=state.method||'ID';$('free').textContent=displaySum(free());$('held').textContent=displaySum(u.held);$('myName').textContent=u.display;$('myId').textContent=u.uid;renderHistory();paintPortfolio();nav()
  const last=state.items.find(x=>x.trade)
- $('orderStatus').textContent=!last?'Virtual savdo · Admin tasdig‘i bilan':esc(last.trade.name||last.trade.symbol)+' · '+(last.status==='pending'?'Tekshiruvda':last.status==='rejected'?'Rad etildi':last.kind==='buy'?'Sotib olindi':'Sotildi')}
+ $('orderStatus').textContent=last&&(last.status==='rejected'||last.kind==='sell'&&last.status==='approved')?
+ (last.trade.name||last.trade.symbol)+' · '+(last.status==='rejected'?'Rad etildi':'Sotildi'):'Virtual savdo · Admin tasdig‘i bilan'}
 $('loginTab').onclick=()=>{$('password').autocomplete='current-password';$('password').value='';registering=false;$('loginTab').classList.add('active');$('registerTab').classList.remove('active');$('nameWrap').classList.add('hidden');$('authBtn').textContent=tr('login');$('authMsg').textContent=''};
 $('registerTab').onclick=()=>{$('password').autocomplete='new-password';$('password').value='';registering=true;$('registerTab').classList.add('active');$('loginTab').classList.remove('active');$('nameWrap').classList.remove('hidden');$('authBtn').textContent=tr('register');$('authMsg').textContent=''};
 $('authBtn').onclick=async()=>{
@@ -414,6 +415,53 @@ const uzs=n=>Number(n).toLocaleString('ru-RU')+' so‘m'
 const units=n=>(n/1e8).toFixed(8).replace(/\.?0+$/,'')
 const usd=p=>'$'+Number(p).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:p<1?12:4})
 const free=()=>state.me.balance-state.me.held
+function portfolioRows(items){
+ const positions=new Map(),pending=[]
+ const trades=items.filter(x=>x.trade&&['sell','buy'].includes(x.kind))
+ for(const t of trades){
+  if(t.status==='pending')pending.push({symbol:t.trade.symbol,name:t.trade.name,qty:t.trade.qty,cost:Math.abs(t.delta),kind:t.kind})
+ }
+ // Apply fills in approval order. Pending sells reserve units, but are not fills.
+ const fills=trades.filter(x=>x.status==='approved').sort((a,b)=>(a.finished||a.created)-(b.finished||b.created)||a.id-b.id)
+ for(const t of fills){
+  const {symbol,name,qty}=t.trade
+  const row=positions.get(symbol)||{symbol,name,qty:0,cost:0,reserved:0,kind:'owned'}
+  if(t.kind==='buy'){row.cost+=Math.abs(t.delta);row.qty+=qty}
+  else if(row.qty){row.cost*=Math.max(0,row.qty-qty)/row.qty;row.qty=Math.max(0,row.qty-qty)}
+  positions.set(symbol,row)
+ }
+ for(const t of pending)if(t.kind==='sell'&&positions.has(t.symbol))positions.get(t.symbol).reserved+=t.qty
+ return [...pending,...[...positions.values()].filter(x=>x.qty>0)]
+}
+function paintPortfolio(){
+ if(!state.me)return
+ const rows=portfolioRows(state.items),q=quotes()
+ const language=['uz','ru','kk','tg','ky','en'].indexOf($('lang').value)
+ const label=(...values)=>values[language]||values[0]
+ const buy=label('Tekshiruvda','На проверке','Тексерілуде','Дар санҷиш','Текшерүүдө','Under review')
+ const sell=label('Sotish uchun so‘rov','Заявка на продажу','Сату өтінімі','Дархости фурӯш','Сатуу өтүнмөсү','Sell request')
+ const owned=label('Sotib olindi','Куплено','Сатып алынды','Харида шуд','Сатып алынды','Purchased')
+ const cost=label('Xarid qiymati','Стоимость покупки','Сатып алу құны','Арзиши харид','Сатып алуу наркы','Purchase cost')
+ const value=label('Hozirgi qiymati','Текущая стоимость','Қазіргі құны','Арзиши ҷорӣ','Учурдагы наркы','Current value')
+ const available=label('Sotish mumkin','Доступно для продажи','Сатуға болады','Барои фурӯш','Сатууга болот','Available to sell')
+ const markup=rows.map(row=>{
+  const x=q[row.symbol],isOwned=row.kind==='owned',selling=row.kind==='sell'
+  const net=row.symbol.startsWith('dex:')?' · '+row.symbol.split(':')[1]+' …'+row.symbol.slice(-5):''
+  const status=isOwned?owned:selling?sell:buy
+  const line=(key,v)=>'<div class="pfLine"><span>'+key+'</span><b>'+v+'</b></div>'
+  return '<div class="pfItem"><div class="pfLine"><strong data-raw>'+esc((row.name||row.symbol)+net)+'</strong><span class="pfTag '+(isOwned?'ok':'wait')+'">'+status+'</span></div>'+
+  line(units(row.qty)+' '+esc(row.name||row.symbol),isOwned?'':displaySum(Math.round(row.cost)))+
+  (isOwned?line(cost,displaySum(Math.round(row.cost))):'')+
+  (isOwned&&fresh(x)?line(value,'≈ '+displaySum(Math.round(row.qty/1e8*x.p*getRate()))):'')+
+  (row.reserved?line(available,units(Math.max(0,row.qty-row.reserved))):'')+'</div>'
+ }).join('')
+ for(const id of ['homePortfolio','marketPortfolio']){
+  const node=$(id)
+  node.hidden=!markup
+  node.innerHTML=markup
+ }
+}
+$('lang').addEventListener('change',()=>queueMicrotask(paintPortfolio))
 function renderHistory(){
  const rows=state.items.filter(t=>filter==='all'||t.kind===filter||filter==='pending'&&t.status==='pending'||filter==='trade'&&t.trade||filter==='deposit'&&t.kind==='payment')
  $('history').innerHTML=rows.map(t=>{
@@ -432,6 +480,7 @@ $('home').onclick=e=>{const el=e.target.closest('[data-asset]');if(el){go('marke
 function drawMarket(){
  if(!state.me)return
  showBoard()
+ paintPortfolio()
  const q=quotes()
  function row([k,x]){
  const dex=k.startsWith('dex:'),desc=dex?x.source+' · '+x.net+' · '+x.addr.slice(0,5)+'…'+x.addr.slice(-4):x.source

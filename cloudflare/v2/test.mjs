@@ -734,3 +734,30 @@ console.log('PASS free-form message through both controllers, isolated DB and si
  assert.equal(calls,2)
  console.log('PASS chart and order share cached candles and in-flight calls by asset')
 }
+{
+ const html=readFileSync(new URL('./client.html',import.meta.url),'utf8')
+ const src=html.slice(html.indexOf('function portfolioRows'),html.indexOf("$('lang').addEventListener('change',()=>queueMicrotask(paintPortfolio))"))
+ const dom={homePortfolio:{},marketPortfolio:{},lang:{value:'uz'}}
+ const state={me:{},items:[]}
+ const portfolio=new Function('state','$','quotes','units','esc','displaySum','fresh','getRate',src+';return {portfolioRows,paintPortfolio}')(state,id=>dom[id],()=>({XAUUSD:{p:4200}}),n=>n/1e8,String,String,Boolean,()=>12500)
+ const buy={id:1,kind:'buy',trade:{symbol:'XAUUSD',qty:4000000},delta:-2000000,status:'pending',finished:1}
+ const sell={id:2,kind:'sell',trade:{symbol:'XAUUSD',qty:1000000},delta:525000,status:'pending',finished:2}
+ state.items=[buy]
+ portfolio.paintPortfolio()
+ assert.match(dom.homePortfolio.innerHTML,/XAUUSD.*Tekshiruvda.*2000000/)
+ assert.equal(dom.homePortfolio.innerHTML,dom.marketPortfolio.innerHTML)
+ buy.status='approved'
+ state.items.unshift(sell)
+ portfolio.paintPortfolio()
+ assert.match(dom.marketPortfolio.innerHTML,/Sotish uchun so‘rov.*525000.*Sotib olindi.*2000000.*2100000.*0.03/)
+ dom.lang.value='ru';portfolio.paintPortfolio()
+ assert.match(dom.homePortfolio.innerHTML,/Заявка на продажу/)
+ sell.status='rejected'
+ assert.equal(portfolio.portfolioRows(state.items)[0].reserved,0)
+ sell.status='approved'
+ assert.equal(portfolio.portfolioRows(state.items)[0].cost,1500000)
+ sell.trade.qty=4000000
+ portfolio.paintPortfolio()
+ assert.ok(dom.homePortfolio.hidden&&dom.marketPortfolio.hidden)
+ console.log('PASS XAUUSD home and chart, pending purchase, sale reservation, translation, rejection, partial and complete sale')
+}
