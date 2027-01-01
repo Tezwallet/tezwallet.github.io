@@ -274,6 +274,8 @@ export default {async fetch(req,env){
  if(url.pathname==='/robots.txt')return new Response('User-agent: *\nDisallow: /')
  const access=req.headers.get('Cf-Access-Authenticated-User-Email')
  const locked=(html,status=200)=>new Response(html.replace(/<\/body>|<\/html>/i,end=>translations+end),{status,headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'}});
+ if(env.clientOnly&&url.pathname==='/'&&(req.method==='GET'||req.method==='HEAD'))
+  return locked(req.method==='HEAD'?'':client.replaceAll('/v2/','/v2/app/'))
  if(!access&&!env.clientOnly)return locked('Cloudflare Access orqali kiring.',403)
  if(!env.DB)return locked('DB ulanishi topilmadi',503)
  try{await setup(env.DB)}catch{return locked('DB sozlamasini tekshiring',503)}

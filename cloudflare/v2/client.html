@@ -10,7 +10,7 @@
 <meta property="og:title" content="TezWallet V2 — Virtual Wallet">
 <meta property="og:description" content="TezWallet — virtual hamyon demo-platformasi; to‘lovlar qo‘lda tekshiriladi.">
 <meta property="og:site_name" content="TezWallet">
-<link rel="icon" type="image/png" href="/icon180.png">
+<link rel="icon" type="image/png" href="/v2/icon180.png">
 
 <title>TezWallet V2 — Virtual Wallet</title>
 <style>
@@ -139,11 +139,23 @@ nav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:50%;tra
 nav button{background:none;border:0;border-radius:15px;color:#bcbec9;font-weight:650;font-size:12px;display:grid;justify-items:center;gap:4px;padding:8px 0}nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 .flex{display:flex;align-items:center;justify-content:space-between;gap:8px}.flex>*{min-width:0}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.pair .btn{padding:13px 4px}.small{line-height:1.5}.tx,.asset{border:0;border-bottom:1px solid #30323b;padding:13px 0;background:none;color:inherit;text-align:left;width:100%;overflow-wrap:anywhere}.asset:hover{color:#ffdc79}.asset:last-child,.tx:last-child{border:0}.right{text-align:right}.asset b{display:block}.asset .small{font-size:11px}.asset .coinicon{flex-shrink:0}.ok{color:#8de4cc}.wait{color:#ffda7c}.reject{color:#ff8c99}.scroll{display:flex;overflow:auto;gap:6px;margin:12px 0}.scroll button{white-space:nowrap;padding:9px 12px}.tagline2{color:#bdbec6;font-size:12px}.card h2{font-size:17px}.modal{max-height:89dvh;overflow:auto}.modalhead{position:static}.modalbg{background:#000a}.stat b{overflow-wrap:anywhere;text-align:right}
 @media(max-width:720px){.wrap{padding-inline:12px}.grid{gap:12px}.demo-stats{margin-bottom:12px}.demo-stat{border-radius:15px}.demo-stat .k{font-size:10px}.demo-stat .v{font-size:clamp(16px,4.7vw,23px)}.demo-stat .hint{font-size:9px}.card{padding:14px}.stat{padding:12px 0}.actions .btn:last-child{font-size:11px!important}.demo-label{letter-spacing:.3px}.actions{gap:5px}}
-</style><link rel="manifest" href="/v2/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" href="/v2/icon180.png"><meta name="apple-mobile-web-app-capable" content="yes"><style>.installApp{margin:14px auto 0;display:block;border:none;background:transparent;color:#ffde87;font:inherit;font-weight:650;padding:8px}.installApp[hidden]{display:none}</style></head>
+</style><script>
+let promptInstall=null
+window.addEventListener('beforeinstallprompt',e=>{
+ e.preventDefault()
+ promptInstall=e
+ if(document.readyState!=='loading')updateInstall()
+})
+</script><link rel="manifest"  href="/v2/manifest.webmanifest"><link rel="apple-touch-icon" href="/v2/icon180.png"><meta name="apple-mobile-web-app-capable" content="yes"><style>.installApp{margin:14px auto 0;display:block;border:none;background:transparent;color:#ffde87;font:inherit;font-weight:650;padding:8px}.installApp[hidden],.installHelp[hidden]{display:none}
+#authView>.installApp{display:flex;align-items:center;justify-content:center;width:100%;margin:0 auto 18px;padding:13px 10px;border:1px solid #876c32;background:#2a2418;border-radius:14px;font-size:16px;cursor:pointer}
+#authView>.installApp[hidden]{display:none}
+.installHelp{margin:0 0 14px;padding:12px 14px;line-height:1.6;text-align:left;font-size:14px;background:#10151e;border-radius:12px;color:#e3e5ec;overflow-wrap:anywhere}
+@media(display-mode:standalone){#authView>.installApp,.installApp{display:none}}</style></head>
 <body><main class="wrap">
 <header class="top"><div class="brand"><div class="logo">T</div><div>TezWallet <span class="tag">VIRTUAL WALLET · V2</span></div></div><select class="lang" id="lang"><option value="uz">O‘zbekcha</option><option value="ru">Русский</option><option value="en">English</option><option value="kk">Қазақша</option><option value="tg">Тоҷикӣ</option><option value="ky">Кыргызча</option></select></header>
 
 <section id="authView" class="card auth">
+ <button type="button" data-raw class="installApp" aria-expanded="false" onclick="installApp(this)">↓ Ilovani yuklash</button><div data-raw class="installHelp" role="status" hidden></div>
  <div class="authcenter"><div class="logo" style="width:66px;height:66px;border-radius:21px;margin:auto;font-size:35px">T</div><h1>TezWallet</h1><div class="sub" data-i="tagline">Raqamli aktivlar uchun virtual hamyon</div></div>
  <div class="tabs"><button class="tab active" id="loginTab" data-i="login">Kirish</button><button class="tab" id="registerTab" data-i="register">Ro‘yxatdan o‘tish</button></div>
  <div id="nameWrap" class="hidden"><label class="field" data-i="name">Ism</label><input class="input" id="fullName" placeholder="Ismingiz"></div>
@@ -151,7 +163,7 @@ nav button{background:none;border:0;border-radius:15px;color:#bcbec9;font-weight
  <label class="field" data-i="password">Parol</label><input class="input" id="password" autocomplete="new-password" type="password" placeholder="Kamida 12 ta belgi">
  <button class="btn full" id="authBtn" data-i="login">Kirish</button><div id="authMsg" class="small" style="margin-top:12px"></div>
  <div class="notice" data-i="notice">Virtual hamyon. So‘rovlarni admin tekshiradi.</div>
-<button type="button" class="installApp" onclick="installApp()">↓ Ilovani o‘rnatish</button></section>
+</section>
 
 <section id="appView" class="hidden"><section id="home"><button id="chatNotice" class="btn full hidden" onclick="talk(state.me.uid)">Admin sizga xabar yubordi · Ochish</button>
 
@@ -186,7 +198,7 @@ nav button{background:none;border:0;border-radius:15px;color:#bcbec9;font-weight
 </section>
 <section id="profile" class="hidden"><div class="sectionhead"><h2>Profil</h2></div>
 <div class="card"><div class="stat"><span>Ism</span><b id="myName"></b></div><div class="stat"><span>ID</span><b id="myId"></b></div><div class="stat"><span data-i="loginMethod"></span><b id="methodLabel"></b></div><div class="stat"><span>Band qilingan</span><b id="held"></b></div>
-<button class="btn secondary full" type="button" onclick="talk(state.me.uid)">Chat</button><a class="btn secondary full telegram" href="https://t.me/TezWallet" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;margin-top:10px"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="#ffda79"><path d="M21.7 3.2 2.5 10.6q-2.1.9.1 1.6l4.8 1.5 11-7q.9-.5.3.2L9.8 15l-.3 4.7 3-2.9 5.2 3.8q1.5 1 1.9-.8l3.2-15.5q.3-1.6-1.1-1.1Z"/></svg><span data-i="support">Admin bilan bog‘lanish</span></a><button type="button" class="installApp" onclick="installApp()">↓ Ilovani o‘rnatish</button><button class="btn full" id="logout" data-i="logout"></button></div></section>
+<button class="btn secondary full" type="button" onclick="talk(state.me.uid)">Chat</button><a class="btn secondary full telegram" href="https://t.me/TezWallet" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;margin-top:10px"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="#ffda79"><path d="M21.7 3.2 2.5 10.6q-2.1.9.1 1.6l4.8 1.5 11-7q.9-.5.3.2L9.8 15l-.3 4.7 3-2.9 5.2 3.8q1.5 1 1.9-.8l3.2-15.5q.3-1.6-1.1-1.1Z"/></svg><span data-i="support">Admin bilan bog‘lanish</span></a><button type="button" data-raw class="installApp" aria-expanded="false" onclick="installApp(this)">↓ Ilovani yuklash</button><div data-raw class="installHelp" role="status" hidden></div><button class="btn full" id="logout" data-i="logout"></button></div></section>
 <nav id="nav" aria-label="Menyu"></nav>
 </section>
 
@@ -310,12 +322,25 @@ let state={}, registering=false, epoch=0;
 const pageKey=crypto.randomUUID()
 async function api(op,body={}){
  let res
- try{res=await fetch('/v2/api/'+op,{credentials:'same-origin',cache:'no-store',redirect:'manual',method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,pageKey})})}catch{throw Error('Serverga ulanib bo‘lmadi. Internetni tekshirib, sahifani yangilang.')}
+ const control=new AbortController()
+ const timeout=setTimeout(()=>control.abort(),op==='dex'||op==='market'||body.action==='translate'?25000:15000)
+ try{
+ try{res=await fetch('/v2/api/'+op,{signal:control.signal,credentials:'same-origin',cache:'no-store',redirect:'manual',method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,pageKey})})}catch{throw Error('Serverga ulanib bo‘lmadi. Internetni tekshirib, sahifani yangilang.')}
  if(!res.headers.get('content-type')?.includes('application/json'))throw Error('Cloudflare Access · Sahifani yangilang');
  const data=await res.json();if(!res.ok)throw Error(data.error);return data
+ }catch(error){
+ if(control.signal.aborted)throw Error(['state','market','dex'].includes(op)||['translate','read'].includes(body.action)?'Serverga ulanib bo‘lmadi. Internet aloqasini tekshiring.':'Natija olinmadi. Takrorlashdan oldin sahifani yangilab, holatni tekshiring.')
+ throw error
+ }finally{clearTimeout(timeout)}
 }
-async function refresh(){
- const id=++epoch, next=await api('state');if(id!==epoch)return;
+let loadingState=0
+async function refresh(background=false){
+ if(background&&loadingState)return
+ const id=++epoch
+ let next
+ loadingState++
+ try{next=await api('state')}finally{loadingState--}
+ if(id!==epoch)return;
  const initial=!state.me,changed=!initial&&next.me&&state.items.some((v,i)=>v.trade&&v.status!==next.items[i]?.status);state=next;if(changed&&page==='market')loadMarket();
  if(!state.me){if($('thread').open)$('thread').close();$('modalBg').classList.add('hidden');++serial;marketData=dexData=null;page='home';for(const k of pages)$(k).classList[k==='home'?'remove':'add']('hidden');showAuth();return}
  if(initial){if(location.hash)history.replaceState(null,'',location.pathname);inUSD=false;stats.splice(0,3,50654,24487,1176);renderStats();showApp();loadPrices();nav()}else renderApp()
@@ -411,16 +436,27 @@ function drawMarket(){
  const pos=marketData?.positions.filter(x=>x.total>0)||[]
  $('assets').innerHTML=pos.length?'<div class="sectionhead"><h2>Aktivlarim</h2></div><div class="card">'+pos.map(x=>'<button class="flex asset" data-owned="'+esc(x.symbol)+'"><b>'+esc(q[x.symbol]?.name||x.symbol)+'</b><span>'+units(x.available)+' / '+units(x.total)+'</span></button>').join('')+'</div>':''
 }
-async function loadMarket(){
- const seq=++serial;drawMarket();$('reload').disabled=true
+let marketFlight
+function loadMarket(){
+ if(!state.me)return
+ if(marketFlight?.seq===serial)return marketFlight.promise
+ const seq=++serial
+ const promise=updateQuotes(seq).finally(()=>{
+ if(seq===serial){$('reload').disabled=false;marketFlight=null}
+ })
+ marketFlight={seq,promise}
+ return promise
+}
+async function updateQuotes(seq){
+ $('reload').disabled=true
  await Promise.all(['market','dex'].map(async op=>{
  let data
- try{data=await api(op)}catch{data={quotes:{},positions:[]}}
+ try{data=await api(op)}catch{if(op==='market'?marketData:dexData)return;data={quotes:{},positions:[]}}
  if(seq!==serial||!state.me)return
  if(op==='market')marketData=data;else dexData=data
- drawMarket()
+ if(!document.hidden)drawMarket()
  }))
- if(seq===serial)$('reload').disabled=false
+
 }
 $('reload').onclick=()=>{refresh().catch(()=>{});loadMarket()}
 $('rising').onclick=$('fullDex').onclick=e=>{onlyRising=e.target.id==='rising';$('rising').classList.toggle('active',onlyRising);$('fullDex').classList.toggle('active',!onlyRising);drawMarket()}
@@ -589,30 +625,66 @@ setInterval(()=>{
 window.addEventListener('pagehide',()=>{showAuth();$('password').value=$('identity').value=$('fullName').value='';if($('thread').open)$('thread').close();$('modalBg').classList.add('hidden')})
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 showAuth();
-setInterval(()=>{if(state.me&&!document.hidden&&$('modalBg').classList.contains('hidden'))refresh().catch(()=>{})},10000);
+setInterval(()=>{if(state.me&&!document.hidden&&$('modalBg').classList.contains('hidden'))refresh(true).catch(()=>{})},10000);
 
 applyLang();
 function openRegistrationLink(){if(location.hash==='#register'&&state.me){location.reload();return}
  if(!state.me)$(location.hash==='#login'?'loginTab':'registerTab').click()}
 window.addEventListener('hashchange',openRegistrationLink);openRegistrationLink();
-</script><script>
-let promptInstall
-const installHint=()=>document.getElementById('installHint')
-function alreadyInstalled(){return window.matchMedia('(display-mode: standalone)').matches||navigator.standalone}
-function updateInstall(){
- document.querySelectorAll('.installApp').forEach(b=>b.hidden=alreadyInstalled())
+function resumePublicApp(){
+ if(!state.me||document.hidden)return
+ refresh(true).catch(()=>{})
+ if(page==='market'||page==='home')loadMarket()
 }
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstall=e;updateInstall()})
-window.addEventListener('appinstalled',()=>{promptInstall=null;document.querySelectorAll('.installApp').forEach(b=>b.hidden=true)})
-async function installApp(){
+window.addEventListener('online',resumePublicApp)
+document.addEventListener('visibilitychange',resumePublicApp)
+</script><script>
+const installCopy={
+ uz:['Ilovani yuklash','Chrome’da oching → ⋮ → Bosh ekranga qo‘shish → O‘rnatish','Safari’da oching → Ulashish → Bosh ekranga qo‘shish → Qo‘shish'],
+ ru:['Установить приложение','Откройте в Chrome → ⋮ → Добавить на главный экран → Установить','Откройте в Safari → Поделиться → На экран «Домой» → Добавить'],
+ kk:['Қолданбаны орнату','Chrome браузерінде ашыңыз → ⋮ → Басты экранға қосу → Орнату','Safari браузерінде ашыңыз → Бөлісу → Басты экранға қосу → Қосу'],
+ tg:['Насби барнома','Дар Chrome кушоед → ⋮ → Илова ба экрани асосӣ → Насб','Дар Safari кушоед → Мубодила → Илова ба экрани асосӣ → Илова'],
+ ky:['Тиркемени орнотуу','Chrome аркылуу ачыңыз → ⋮ → Башкы экранга кошуу → Орнотуу','Safari аркылуу ачыңыз → Бөлүшүү → Башкы экранга кошуу → Кошуу'],
+ en:['Install app','Open in Chrome → ⋮ → Add to Home screen → Install','Open in Safari → Share → Add to Home Screen → Add']
+}
+const displayMode=window.matchMedia('(display-mode: standalone)')
+const iosDevice=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+let installed=false,installing=false
+function updateInstall(){
+ const copy=installCopy[$('lang').value]||installCopy.uz
+ const hide=installed||displayMode.matches||!!navigator.standalone
+ document.querySelectorAll('.installApp').forEach(b=>{
+  b.hidden=hide
+  b.disabled=installing
+  b.textContent='↓ '+copy[0]
+  const hint=b.nextElementSibling
+  hint.textContent=copy[iosDevice?2:1]
+  if(hide||promptInstall)hint.hidden=true
+  b.setAttribute('aria-expanded',String(!hint.hidden))
+ })
+}
+window.addEventListener('appinstalled',()=>{installed=true;promptInstall=null;updateInstall()})
+displayMode.addEventListener?.('change',updateInstall)
+$('lang').addEventListener('change',updateInstall)
+async function installApp(button){
+ if(installing)return
  if(promptInstall){
-  const event=promptInstall;promptInstall=null
-  try{await event.prompt();await event.userChoice;return}catch{}
+  const event=promptInstall
+  promptInstall=null
+  installing=true
+  try{
+   const answer=event.prompt()
+   updateInstall()
+   const result=(await answer)||await event.userChoice
+   if(result?.outcome==='accepted')installed=true
+   return
+  }catch{}finally{installing=false;updateInstall()}
  }
- const info= /iPad|iPhone|iPod/.test(navigator.userAgent)?'Safari → Ulashish → Bosh ekranga qo‘shish':'Havolani Chrome’da oching. ⋮ → Bosh ekranga qo‘shish → O‘rnatish.'
- alert(info)
+ const hint=button.nextElementSibling
+ hint.hidden=!hint.hidden
+ button.setAttribute('aria-expanded',String(!hint.hidden))
 }
 updateInstall()
-if('serviceWorker' in navigator)navigator.serviceWorker.register('/v2/sw.js',{scope:'/v2/'}).catch(()=>{})
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/v2/sw.js',{scope:'/v2/',updateViaCache:'none'}).catch(()=>{})
 </script>
 </body></html>

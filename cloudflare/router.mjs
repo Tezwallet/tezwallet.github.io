@@ -21,6 +21,11 @@ export default {async fetch(req,env,ctx){
   const suffix=url.pathname.slice('/v2/app/'.length)
   const allowed=req.method==='POST'?/^api\/(register|login|logout|state|market|dex|trade|chat|send|change)$/:/^(|manifest\.webmanifest|sw\.js|icon(180|192|512)\.png)$/
   if(!allowed.test(suffix))return new Response('Topilmadi',{status:404})
+  // Public UI, icons and install assets contain no account data.
+  if(req.method==='GET'||req.method==='HEAD'){
+   url.pathname='/'+suffix
+   return next.fetch(new Request(url.toString(),req),{clientOnly:true},ctx)
+  }
  }
  if(!clientOnly&&!req.headers.get('Cf-Access-Authenticated-User-Email'))return new Response('Cloudflare Access orqali kiring.',{status:403})
  if(!env.DB)return new Response('D1 unavailable',{status:503})

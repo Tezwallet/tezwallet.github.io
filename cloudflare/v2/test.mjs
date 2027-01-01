@@ -581,3 +581,57 @@ assert.equal(rendered.children[0].textContent,'Бүгін сағат 17:35 сө�
 assert.ok(modelTargets.has('Kazakh (Cyrillic script)'))
 assert.equal(sender.lines().at(-1).textContent,'Bugun soat 17:35 gaplashamiz')
 console.log('PASS free-form message through both controllers, isolated DB and simulated model with protected timestamp')
+
+{
+ const publicGet=path=>router.fetch(new Request('https://localhost/v2/app/'+path),{})
+ const home=await publicGet('')
+ assert.equal(home.status,200)
+ const html=await home.text()
+ assert.ok(html.indexOf('↓ Ilovani yuklash')>0&&html.indexOf('↓ Ilovani yuklash')<html.indexOf('id="registerTab"'))
+ assert.match(html,/href="\/v2\/app\/manifest.webmanifest"/)
+ const manifest=await (await publicGet('manifest.webmanifest')).json()
+ assert.equal(manifest.scope,'/v2/app/')
+ assert.equal(manifest.start_url,manifest.scope)
+ assert.equal(manifest.display,'standalone')
+ for(const icon of manifest.icons){
+  const img=Buffer.from(await (await publicGet(icon.src.slice(manifest.scope.length))).arrayBuffer())
+  assert.equal(img.readUInt32BE(16)+'x'+img.readUInt32BE(20),icon.sizes)
+ }
+ const sw=await (await publicGet('sw.js')).text()
+ new Function(sw)
+ assert.match(sw,/\/v2\/app\//)
+ assert.equal((await publicGet('admin/')).status,404)
+ console.log('PASS public app and install assets without D1, exact icon sizes and protected admin')
+ const parts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1])
+ const setupInstall=parts.filter(x=>x.includes('let promptInstall')||x.includes('const installCopy')).join('\n')
+ const button={nextElementSibling:{hidden:true},setAttribute(){}}
+ const events={},locale={value:'uz',addEventListener(type,f){events[type]=f}}
+ const install=new Function('window','navigator','document','$',setupInstall+';return installApp')({matchMedia:()=>({matches:false}),addEventListener(type,f){events[type]=f}},{userAgent:'Android'},{readyState:'complete',querySelectorAll:()=>[button]},()=>locale)
+ assert.equal(button.hidden,false)
+ await install(button)
+ assert.equal(button.nextElementSibling.hidden,false)
+ let n=0
+ events.beforeinstallprompt({preventDefault(){},prompt(){n++;return Promise.resolve({outcome:'accepted'})}})
+ assert.equal(n,0)
+ assert.equal(button.nextElementSibling.hidden,true)
+ await install(button)
+ assert.equal(n,1)
+ assert.equal(button.hidden,true)
+ console.log('PASS install prompt on user tap, fallback and installed state')
+ const quotesJs=html.slice(html.indexOf('let marketFlight'),html.indexOf("$('reload').onclick="))
+ const reloadButton={}
+ let count=0
+ const load=new Function('api','$','document','drawMarket','let serial=0,state={me:{}},marketData,dexData;'+quotesJs+';return loadMarket')(async()=>{count++;return {quotes:{},positions:[]}},()=>reloadButton,{hidden:false},()=>{})
+ await Promise.all([load(),load(),load()])
+ assert.equal(count,2)
+ assert.equal(reloadButton.disabled,false)
+ console.log('PASS repeated taps share a single pair of market requests')
+}
+{
+ const apiSource=guestView.slice(guestView.indexOf('async function api(op,body'),guestView.indexOf('let loadingState=0'))
+ let attempts=0
+ const apiTimeout=new Function('fetch','setTimeout','clearTimeout','pageKey',apiSource+';return api')(async(url,opts)=>{attempts++;opts.signal.throwIfAborted()},f=>f(),()=>{},testPage)
+ await assert.rejects(apiTimeout('send'),/Natija olinmadi/)
+ assert.equal(attempts,1)
+ console.log('PASS slow network timeout releases request without duplicating submissions')
+}
