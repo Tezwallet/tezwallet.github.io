@@ -38,7 +38,7 @@ section,dialog{background:linear-gradient(120deg,#1b1b20,#111216);border:1px sol
 .bank small{color:#e4d7b4}.copy{padding:7px 10px;font-size:12px;background:#1a1814;color:#ffdf89;border:1px solid #65502b}.pending,.approved,.rejected{font-size:12px}#cards .entry{display:grid;grid-template-columns:1.5fr 1fr auto;gap:6px;padding:10px 0;border-bottom:1px solid #3c382e}.entry input,.entry select{min-width:0}.entry .person{grid-column:1/-1}
 input:focus,select:focus{outline:2px solid #cda847}button:active{transform:translateY(1px)}.line{border-color:#323237}
 .pay{margin:4px 0 10px}.actions button{font-size:13px}.bank{box-shadow:none}.bank .mask{white-space:nowrap;letter-spacing:0}
-#roles,#choose{max-width:570px;margin:10px auto 0;padding:0 20px}#roles button{flex:1}#choose select{width:63%;margin:0}#choose button{white-space:nowrap}</style><style>
+#roles,#choose{max-width:570px;margin:10px auto 0;padding:0 20px}#roles button{flex:1}#choose select{width:63%;margin:0}#choose button{white-space:nowrap}.position{padding:12px 13px;background:#0f121a;border:1px solid #ffffff20;border-radius:15px;margin:10px 0;overflow-wrap:anywhere}.position .row{gap:6px;flex-wrap:wrap}.position .row+.row{margin-top:7px}.position small{font-size:12px}</style><style>
 body{background:radial-gradient(ellipse at 90% 0,#292535,transparent 42%),#090b10;min-height:100vh;color:#f6f7fa}
 header,main{max-width:620px}header{padding-top:22px;letter-spacing:-.7px}
 section,dialog{background:#151820;border:1px solid #2c313d;border-radius:22px;box-shadow:0 12px 30px #0002}
@@ -390,7 +390,7 @@ function openThread(){
 function panelRender(){
  $('nav').innerHTML=['So‘rovlar','Hisoblar','Sozlamalar'].map((t,i)=>'<button class="'+(page===i?'on':'')+'" onclick="go('+i+')">'+t+'</button>').join('');
  $('root').innerHTML='<div class="row"><h2>Admin panel</h2><button onclick="start()">Yangilash</button><button onclick="logout()">Chiqish</button></div><p class="gold">'+esc(flash)+'</p>'+
- '<article><small>Tekshiruvdagi so‘rovlar</small><h1>'+items.filter(t=>t.status==='pending').length+'</h1><p>'+users.length+' ta hisob · 1 USD = '+uz(cfg.rate)+'</p><div class="row"><small>Jami virtual balans</small><b>'+uz(users.reduce((a,x)=>a+x.balance,0))+'</b></div><div class="row"><small>Yechish uchun band</small><b>'+uz(users.reduce((a,x)=>a+x.held,0))+'</b></div><button onclick="start()">Yangilash</button></article>'+
+ '<article><small>Tekshiruvdagi so‘rovlar</small><h1>'+items.filter(t=>t.status==='pending').length+'</h1><p>'+users.length+' ta hisob · 1 USD = '+uz(cfg.rate)+'</p><div class="row"><small>Jami virtual balans</small><b>'+uz(users.reduce((a,x)=>a+x.balance,0))+'</b></div><div class="row"><small>Band</small><b>'+uz(users.reduce((a,x)=>a+x.held,0))+'</b></div><button onclick="start()">Yangilash</button></article>'+
  (page===2?noticePanel()+'<section><h2>Valyuta kursi</h2><button class="primary wide" onclick="edit()">Tahrirlash</button></section>':
  '<label>ID bo‘yicha qidirish<input id="find" placeholder="Masalan, 14" inputmode="numeric" value="'+esc(filterId)+'"></label>'+(page===0?'<select id="stateFilter"><option value="pending">Tekshiruvda</option><option value="approved">Tasdiqlandi</option><option value="rejected">Rad etildi</option><option value="">Barchasi</option></select>': '<button class="wide primary" onclick="openThread()">ID bo‘yicha chat ochish</button>')+'<section id="rows"></section>');
 
@@ -410,9 +410,50 @@ function activityInfo(x){
  const when=n=>n?new Date(n).toLocaleString('uz-UZ',{timeZone:'Asia/Tashkent'}):'—'
  return '<div><small>Oxirgi kirish · '+when(x.signedIn)+'</small></div><div><small>Oxirgi faollik · '+when(x.lastSeen)+' (Toshkent)</small></div>'
 }
+function portfolioRows(items){
+ const positions=new Map(),pending=[]
+ const trades=items.filter(x=>x.trade&&['sell','buy'].includes(x.kind))
+ for(const t of trades){
+  if(t.status==='pending')pending.push({symbol:t.trade.symbol,name:t.trade.name,qty:t.trade.qty,cost:Math.abs(t.delta),kind:t.kind})
+ }
+ // Apply fills in approval order. Pending sells reserve units, but are not fills.
+ const fills=trades.filter(x=>x.status==='approved').sort((a,b)=>(a.finished||a.created)-(b.finished||b.created)||a.id-b.id)
+ for(const t of fills){
+  const {symbol,name,qty}=t.trade
+  const row=positions.get(symbol)||{symbol,name,qty:0,cost:0,reserved:0,kind:'owned'}
+  if(t.kind==='buy'){row.cost+=Math.abs(t.delta);row.qty+=qty}
+  else if(row.qty){row.cost*=Math.max(0,row.qty-qty)/row.qty;row.qty=Math.max(0,row.qty-qty)}
+  positions.set(symbol,row)
+ }
+ for(const t of pending)if(t.kind==='sell'&&positions.has(t.symbol))positions.get(t.symbol).reserved+=t.qty
+ return [...pending,...[...positions.values()].filter(x=>x.qty>0)]
+}
+function accountPortfolios(items){
+ const byUser=new Map()
+ for(const item of items){
+  if(!item.trade)continue
+  if(!byUser.has(item.uid))byUser.set(item.uid,[])
+  byUser.get(item.uid).push(item)
+ }
+ return new Map([...byUser].map(([id,list])=>[id,portfolioRows(list)]))
+}
+function accountAssets(list=[]){
+ if(!list.length)return ''
+ const qty=n=>Number((n/1e8).toFixed(8)).toLocaleString('en-US',{maximumFractionDigits:8,useGrouping:false})
+ const code=document.documentElement.lang
+ const t=(...a)=>a[['uz','ru','kk','tg','ky','en'].indexOf(code)]||a[0]
+ return list.map(r=>{
+  const owns=r.kind==='owned',sale=r.kind==='sell'
+  const label=owns?'Sotib olindi':sale?t('Sotish uchun so‘rov','Заявка на продажу','Сату өтінімі','Дархости фурӯш','Сатуу өтүнмөсү','Sell request'):'Tekshiruvda'
+  const pool=r.symbol.startsWith('dex:')?' · '+r.symbol.split(':')[1]+' …'+r.symbol.slice(-5):''
+  const cost=t('Xarid qiymati','Стоимость покупки','Сатып алу құны','Арзиши харид','Сатып алуу наркы','Purchase cost')
+  return '<div class="position"><div class="row"><b data-raw>'+esc((r.name||r.symbol)+pool)+'</b><span class="'+(owns?'approved':'pending')+'">'+label+'</span></div><div class="row"><span>'+qty(r.qty)+'</span><b>'+uz(Math.round(r.cost))+'</b></div><small>'+(owns?cost:sale?'Sotish':'Sotib olish')+'</small>'+(r.reserved?'<div><small>Band · '+qty(r.reserved)+' · Mavjud '+qty(Math.max(0,r.qty-r.reserved))+'</small></div>':'')+'</div>'
+ }).join('')
+}
 function rows(){
+ const grouped=page===1?accountPortfolios(items):null;
  const match=x=>!filterId||String(x.uid)===filterId;
- $('rows').innerHTML=page===0?entries(items.filter(x=>match(x)&&(!filterState||x.status===filterState)),true):users.filter(match).map(x=>'<div class="line"><div class="row"><b>ID '+x.uid+' · <span data-raw>'+esc(x.display)+'</span></b><i>'+uz(x.balance)+'</i></div><small>Band · '+uz(x.held)+'</small>'+activityInfo(x)+(x.blocked?'<p class="danger">Bloklangan</p>':'<button class="wide" onclick="adjust('+x.uid+')">Hisobni o‘zgartirish</button>')+'<button class="wide" onclick="talk('+x.uid+',true)">'+(x.latest>Number(sessionStorage.getItem('seen-v2-true-'+x.uid)||0)?'● Yangi xabar · ':'')+'Chat · ID '+x.uid+'</button><div class="manage"><button onclick="manage('+x.uid+',false)">Ismni o‘zgartirish</button><button class="danger" onclick="manage('+x.uid+',true)">'+(x.blocked?'Blokdan chiqarish':'Bloklash')+'</button></div></div>').join('')||'ID topilmadi'
+ $('rows').innerHTML=page===0?entries(items.filter(x=>match(x)&&(!filterState||x.status===filterState)),true):users.filter(match).map(x=>'<div class="line"><div class="row"><b>ID '+x.uid+' · <span data-raw>'+esc(x.display)+'</span></b><i>'+uz(x.balance)+'</i></div><small>Band · '+uz(x.held)+'</small>'+accountAssets(grouped.get(x.uid))+activityInfo(x)+(x.blocked?'<p class="danger">Bloklangan</p>':'<button class="wide" onclick="adjust('+x.uid+')">Hisobni o‘zgartirish</button>')+'<button class="wide" onclick="talk('+x.uid+',true)">'+(x.latest>Number(sessionStorage.getItem('seen-v2-true-'+x.uid)||0)?'● Yangi xabar · ':'')+'Chat · ID '+x.uid+'</button><div class="manage"><button onclick="manage('+x.uid+',false)">Ismni o‘zgartirish</button><button class="danger" onclick="manage('+x.uid+',true)">'+(x.blocked?'Blokdan chiqarish':'Bloklash')+'</button></div></div>').join('')||'ID topilmadi'
 }
 function review(id){
  const x=items.find(a=>a.id===id),u=users.find(a=>a.uid===x.uid);
@@ -437,7 +478,8 @@ function calculate(){
  $('amt').oninput=$('unit').onchange=update;update()
 }
 function entries(list,owner=false){
- return list.map(x=>`<div class="line"><small>Simulyator · Virtual amal</small><div class="row"><b>${owner?'ID '+x.uid+' · ':''}${kinds[x.kind]} #${x.id}</b><b>${x.delta>0?'+':''}${owner?uz(x.delta):val(x.delta)}</b></div>
+ const names=new Map(users.map(u=>[u.uid,u.display]))
+ return list.map(x=>`<div class="line">${owner?'<b data-raw>'+esc(names.get(x.uid)||'')+'</b><br>':''}<small>Simulyator · Virtual amal</small><div class="row"><b>${owner?'ID '+x.uid+' · ':''}${kinds[x.kind]} #${x.id}</b><b>${x.delta>0?'+':''}${owner?uz(x.delta):val(x.delta)}</b></div>
  <div class="row"><small data-method>${esc(x.method)} · ${new Date(x.created).toLocaleString('ru-RU')}</small><span class="${x.status}">${states[x.status]}</span></div>
  <small>${uz(x.delta)} · 1 USD = ${money(x.rate)} UZS${x.unit==='USD'?' · '+esc(x.amount)+' USD':''}</small>
 

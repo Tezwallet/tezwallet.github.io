@@ -761,3 +761,18 @@ console.log('PASS free-form message through both controllers, isolated DB and si
  assert.ok(dom.homePortfolio.hidden&&dom.marketPortfolio.hidden)
  console.log('PASS XAUUSD home and chart, pending purchase, sale reservation, translation, rejection, partial and complete sale')
 }
+{
+ const html=readFileSync(new URL('./panel.html',import.meta.url),'utf8')
+ const src=html.slice(html.indexOf('function portfolioRows'),html.indexOf('function rows(){'))
+ const {accountPortfolios,accountAssets}=new Function('document','esc','uz',src+';return {accountPortfolios,accountAssets}')({documentElement:{lang:'uz'}},String,String)
+ const trade=(uid,kind,status,symbol,qty,delta)=>({uid,kind,status,trade:{symbol,qty},delta})
+ const map=accountPortfolios([trade(1,'buy','approved','XAUUSD',4000000,-2000000),trade(1,'sell','pending','XAUUSD',1000000,500000),trade(2,'buy','pending','BTC',1000,-12345),trade(2,'buy','rejected','ETH',3000,-3000)])
+ const first=accountAssets(map.get(1)),second=accountAssets(map.get(2))
+ assert.match(first,/Sotish uchun so‘rov.*Sotib olindi.*2000000.*0.03/)
+ assert.doesNotMatch(first,/BTC/)
+ assert.match(second,/BTC.*Tekshiruvda.*12345/)
+ assert.doesNotMatch(second,/XAUUSD|ETH/)
+ assert.equal(accountAssets(map.get(3)),'')
+ assert.ok(html.includes('accountAssets(grouped.get(x.uid))'))
+ console.log('PASS admin holdings and pending trades grouped by account without cross-user mixing')
+}
