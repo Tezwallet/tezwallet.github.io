@@ -705,3 +705,32 @@ console.log('PASS free-form message through both controllers, isolated DB and si
  assert.deepEqual(convert.sampled([[100,2],[200,8],[300,1],[400,4],[900000,3]]),[[0,2,8,1,4],[900000,3,3,3,3]])
  console.log('PASS Coinbase OHLC order and 15 minute sampled gold candles')
 }
+{
+ const html=readFileSync(new URL('./client.html',import.meta.url),'utf8')
+ const card=html.slice(html.indexOf('id="chartCard"'),html.indexOf('id="assets"'))
+ assert.match(card,/id="boardGraph"[\s\S]*id="buy"[\s\S]*id="sell"/)
+ const ui={},get=id=>ui[id]??={classList:{contains:()=>true}}
+ const start=html.slice(html.indexOf("$('buy').onclick="),html.indexOf('const graphTime='))
+ const orderStart=html.slice(html.indexOf('function order(side,key)'),html.indexOf(' const ids=',html.indexOf('function order(side,key)')))
+ const run=new Function('$','quotes','held','selectedCoin','events',start+orderStart+'events.push([side,key])}')
+ const events=[]
+ for(const k of ['BTC','ETH','dex:base:abcdef','XAUUSD']){
+  run(get,()=>({BTC:{},ETH:{},'dex:base:abcdef':{},XAUUSD:{}}),x=>x==='BTC'?0:3,k,events)
+  get('buy').onclick()
+  assert.deepEqual(events.at(-1),['buy',k])
+  get('sell').onclick()
+  assert.deepEqual(events.at(-1),[k==='BTC'?'buy':'sell',k])
+ }
+ assert.equal(events.length,7)
+ assert.match(html,/toSell'\).onclick=\(\)=>order\('sell',pick.value\)/)
+ console.log('PASS chart-specific buy and sell, no fallback sale of a different holding')
+ const cache=html.slice(html.indexOf('const chartCache='),html.indexOf('let selectedCoin='))
+ let calls=0
+ const read=new Function('api',cache+';return requestGraph')(async(_,b)=>{calls++;return {source:b.symbol,candles:[[1,1,2,1,2]]}})
+ assert.equal(read('BTC'),read('BTC'))
+ await read('BTC')
+ assert.equal((await read('ETH')).source,'ETH')
+ assert.equal((await read('BTC')).source,'BTC')
+ assert.equal(calls,2)
+ console.log('PASS chart and order share cached candles and in-flight calls by asset')
+}
