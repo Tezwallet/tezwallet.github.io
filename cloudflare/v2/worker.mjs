@@ -186,12 +186,19 @@ async function readConfig(q,admin){
 }
 // Apply the same rules to older saved messages on every read.
 const noticeId=kind=>kind==='withdraw'?2:kind==='deposit'||kind===undefined?1:0
-function validNotice(msg){
- return msg.length<=600&&!/(?:[0-9][^a-zA-ZА-Яа-яЁёЎўҚқҒғҲҳ0-9]*){12}[0-9]/u.test(msg)&&/^[0-9%a-zA-ZА-Яа-яЁёЎўҚқҒғҲҳ ’‘ʻʼ'“”!?.,:()\n\r–—-]*$/u.test(msg)&&!/[a-zа-я0-9]{24}|[a-zа-я]\s*\.\s*(?:com|uz|me|org|io|net|ru|dev)\b/i.test(msg)
+function noticeError(msg){
+ if(msg.length>600)return 'Izoh 600 belgidan oshmasin.'
+ if(/(?:[0-9][^a-zA-ZА-Яа-яЁёЎўҚқҒғҲҳ0-9]*){12}[0-9]/u.test(msg))
+  return 'To‘liq karta raqamini kiritmang. Sana, vaqt va summani so‘z bilan ajrating.'
+ if(/(?:https?:|www\.|[a-zа-я0-9]{24}|[a-zа-я0-9]\.[a-zа-я]{2,}\b)/i.test(msg))
+  return 'Izohga havola yoki to‘lov rekvizitlarini kiritmang.'
+ if(!/^[0-9%$+№€a-zA-ZА-Яа-яЁёЎўҚқҒғҲҳ ’‘ʻʼ'“”!?.,:()\/\n\r–—-]*$/u.test(msg))
+  return 'Oddiy matn, raqam va tinish belgilaridan foydalaning.'
+ return ''
 }
 async function getNotice(q,id=1){
  const row=await q('SELECT body,version FROM tw2_crypto_notice WHERE id=?',id).first()
- return {body:validNotice(row.body)?row.body:'',version:row.version}
+ return {body:noticeError(row.body)?'':row.body,version:row.version}
 }
 async function overviewData(q,cfg,rev){
   return {notice:await getNotice(q),withdrawNotice:await getNotice(q,2),cfg,rev,users:(await q('SELECT *,uid IN (SELECT uid FROM locked_users) AS blocked,(SELECT MAX(m.id) FROM messages m WHERE m.uid=accounts.uid AND m.author=\'client\' AND m.body IS NOT NULL) AS latest,(SELECT signed_in FROM login_activity WHERE uid=accounts.uid) AS signedIn,(SELECT seen FROM login_activity WHERE uid=accounts.uid) AS lastSeen FROM accounts ORDER BY uid DESC').all()).results,
@@ -320,10 +327,10 @@ export default {async fetch(req,env){
  if(op==='publishNotice'){
   if(!admin)return fail('Faqat admin',403)
   if(typeof b.text!=='string'||!Number.isSafeInteger(b.version))return fail()
-  const msg=b.text.trim()
+  const msg=b.text.trim().replace(/[\u00a0\u202f\t]/g,' ').replace(/\r\n?/g,'\n')
   const id=noticeId(b.kind)
   if(!id)return fail()
-  if(!validNotice(msg))return fail('600 belgigacha oddiy matn yozing. Havola va to‘lov rekvizitlarini kiritmang.')
+  const error=noticeError(msg);if(error)return fail(error)
   const result=await q('UPDATE tw2_crypto_notice SET body=?,version=version+1 WHERE id=? AND version=?',msg,id,b.version).run()
   return result.meta.changes?reply({ok:true}):fail('Xabar o‘zgargan. Panelni yangilang.',409)
  }

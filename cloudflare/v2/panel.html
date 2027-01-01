@@ -174,7 +174,7 @@ function editNotice(kind,remove=false){
  const {version,body}=notices[kind]
  const sample=kind==='deposit'?'Virtual depozit so‘rovlari tekshirilmoqda.':'Virtual yechish so‘rovlari navbat bilan ko‘rib chiqiladi.'
  const scope=kind==='deposit'?'Karta orqali va Kripto hamyon':'Yechish oynasi'
- box(titles[kind],remove?'<p>Shu bo‘limdagi xabarni o‘chirasizmi?</p>':`<label>${scope} · Hammaga ko‘rinadi<textarea name="text" required maxlength="600" rows="5" style="width:100%;font:inherit;background:#101116;color:white;border:1px solid #494950;padding:12px;border-radius:12px">${esc(body)}</textarea></label><small>600 belgigacha matn. Havola va to‘lov rekvizitlarini kiritmang.</small><button type="button" class="wide" id="useSample">Namuna qo‘yish</button>`,async d=>{
+ box(titles[kind],remove?'<p>Shu bo‘limdagi xabarni o‘chirasizmi?</p>':`<label>${scope} · Hammaga ko‘rinadi<textarea name="text" required maxlength="600" rows="5" style="width:100%;font:inherit;background:#101116;color:white;border:1px solid #494950;padding:12px;border-radius:12px">${esc(body)}</textarea></label><small>600 belgigacha. Sana, vaqt, summa va foiz yozishingiz mumkin. Havola va to‘lov rekvizitlarini kiritmang.</small><button type="button" class="wide" id="useSample">Namuna qo‘yish</button>`,async d=>{
   if(!remove&&!d.text.trim())throw Error('Matn kiriting')
   await api('publishNotice',{kind,text:remove?'':d.text,version})
   flash=remove?'Xabar o‘chirildi':'Xabar e’lon qilindi'

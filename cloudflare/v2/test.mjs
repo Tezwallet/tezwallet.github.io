@@ -390,3 +390,14 @@ for(const text of [limits+'a','1111-2222-3333-4444','1111 2222\n3333 4444']){
 }
 assert.doesNotMatch(dashboard,/12 tagacha/)
 console.log('PASS multiple numbers up to the text limit on both notice channels')
+const depositText='01/01/2027 soat 12:30. Virtual summa 1\u202f500\u00a0000 so‘m.'
+const withdrawText='So‘rov №125. Virtual summa $100.50. 15 daqiqa. 10%.'
+await publish(depositText,6)
+await sayW(withdrawText,4)
+for(const [t,k] of [[tokenUser,gammaPage],[moreCookie,newPage]]){
+ assert.equal((await news(t,k)).body,'01/01/2027 soat 12:30. Virtual summa 1 500 000 so‘m.')
+ assert.equal((await wnews(t,k)).body,withdrawText)
+ assert.equal((await remote('api/publishNotice',{kind:'withdraw',text:'test',version:5,pageKey:k},t)).status,404)
+}
+assert.equal((await callRoute('overview',{},O.ticket,true)).data.withdrawNotice.body,withdrawText)
+console.log('PASS admin numeric messages with pasted currency, dates, percentages and read-only customers')
