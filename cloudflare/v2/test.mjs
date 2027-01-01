@@ -919,3 +919,33 @@ console.log('PASS free-form message through both controllers, isolated DB and si
  assert.ok(html.includes('+cashActions(x)+'))
  console.log('PASS direct credit and debit buttons on unblocked accounts')
 }
+{
+ const base='https://tezwallet-app.tezwallet-uz.workers.dev'
+ const phone=(path,body,cookie='',origin=base)=>clientService.fetch(new Request(base+'/v2/'+path,{method:body?'POST':'GET',headers:{Origin:origin,cookie,'content-type':'application/json','CF-Connecting-IP':'192.0.2.151'},body:body?JSON.stringify(body):undefined}),serviceEnv)
+ const landing=await (await phone('admin/')).text()
+ assert.match(landing,/href="https:\/\/tezwallet-github-io.tezwallet-uz.workers.dev\/v2\/admin\/"/)
+ assert.match(landing,/if\('true'==='true'\)/)
+ assert.doesNotMatch(landing,/adminSnapshot/)
+ assert.equal((await phone('api/admin',{code:pin})).status,403)
+ assert.equal((await phone('api/overview',{},O.ticket)).status,403)
+ assert.equal((await phone('api/deviceIssue',{},O.ticket)).status,404)
+ assert.equal((await sendRoute('api/deviceIssue',ident,{})).status,403)
+ const {pair}=(await callRoute('deviceIssue',{},O.ticket,true)).data
+ assert.ok(pair)
+ assert.equal((await phone('api/deviceEnroll',{pair},'','https://example.com')).status,403)
+ const res=await phone('api/deviceEnroll',{pair})
+ assert.equal(res.status,200)
+ assert.equal((await phone('api/deviceEnroll',{pair})).status,403)
+ const device=res.headers.get('set-cookie').split(';')[0]
+ assert.match(device,/^__Host-tw2device=/)
+ assert.match(await (await phone('admin/',null,device)).text(),/if\('false'==='true'\)/)
+ assert.notEqual((await phone('api/overview',{},device)).status,200)
+ const login=await phone('api/admin',{code:pin},device)
+ assert.equal(login.status,200)
+ const session=device+'; '+login.headers.get('set-cookie').split(';')[0]
+ assert.equal((await phone('api/overview',{},session)).status,200)
+ assert.match(await (await phone('admin/',null,session)).text(),/adminSnapshot/)
+ await callRoute('deviceRevoke',{},O.ticket,true)
+ assert.equal((await phone('api/overview',{},session)).status,403)
+ console.log('PASS owner pairing, origin checks, single use, direct login and revocation')
+}

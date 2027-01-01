@@ -88,7 +88,19 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('/v2/sw.js',{sc
 const setup=SETUPFLAG
 const root=document.getElementById('root')
 root.innerHTML='<section class="welcome"><span class="logo">T</span><h1>TezWallet V2 Admin</h1><p>'+(setup?'Birinchi kirish · Bitta doimiy kod yarating':'Boshqaruv paneli')+'</p><form id="ownerForm"><label>'+(setup?'Yangi kod · 12–96 belgi':'Admin kodi')+'<input autocomplete="'+(setup?'new-password':'current-password')+'" id="accessCode" name="code" type="password" required minlength="12" maxlength="96"></label>'+(setup?'<label>Kodni takrorlang<input type="password" name="again" required autocomplete="new-password"></label>':'')+'<button class="copy" type="button" onclick="const a=document.getElementById(&quot;accessCode&quot;);a.type=a.type===&quot;password&quot;?&quot;text&quot;:&quot;password&quot;">Kodni ko‘rish</button><p class="danger" id="msg"></p><button class="primary wide">'+(setup?'Kodni saqlash':'Kirish')+'</button></form></section>'
-document.getElementById('ownerForm').onsubmit=async e=>{
+if('DEVICEFLAG'==='true'){
+ const pairing=new URLSearchParams(location.hash.slice(1)).get('pair')
+ history.replaceState(null,'',location.pathname)
+ root.innerHTML='<section class="welcome"><span class="logo">T</span><h1>TezWallet Admin</h1><p id="linkStatus">Bu brauzerni bir marta tasdiqlang. Himoyalangan panelda Sozlamalar → Shu qurilmani ulash tugmasini bosing.</p><a class="primary wide" href="https://tezwallet-github-io.tezwallet-uz.workers.dev/v2/admin/">Qurilmani tasdiqlash</a></section>'
+ if(pairing){
+  const status=document.getElementById('linkStatus')
+  status.textContent='Qurilma ulanmoqda…'
+  fetch('/v2/api/deviceEnroll',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pair:pairing})}).then(r=>{
+   if(!r.ok)throw Error()
+   location.replace('/v2/admin/')
+  }).catch(()=>status.textContent='Qurilma ulanmadi. Qayta tasdiqlang.')
+ }
+}else document.getElementById('ownerForm').onsubmit=async e=>{
  e.preventDefault();const f=e.currentTarget,btn=f.querySelector('button.primary');btn.disabled=true
  try{
  const d=Object.fromEntries(new FormData(f))

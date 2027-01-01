@@ -371,9 +371,18 @@ export default {async fetch(req,env){
  const locked=(html,status=200)=>new Response(html.replace(/<\/body>|<\/html>/i,end=>translations+end),{status,headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'}});
  if(env.clientOnly&&url.pathname==='/'&&(req.method==='GET'||req.method==='HEAD'))
   return locked(req.method==='HEAD'?'':client.replaceAll('/v2/','/v2/app/'))
- if(!access&&!env.clientOnly)return locked('Cloudflare Access orqali kiring.',403)
+ if(!access&&!env.clientOnly&&!env.direct)return locked('Cloudflare Access orqali kiring.',403)
  if(!env.DB)return locked('DB ulanishi topilmadi',503)
  try{await setup(env.DB)}catch{return locked('DB sozlamasini tekshiring',503)}
+ const nowDevice=Date.now()
+ const deviceCookie=req.headers.get('cookie')?.match(/(?:^|; *)__Host-tw2device=([a-f0-9-]{36})(?:;|$)/)?.[1]
+ const digest=async value=>btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(value)))))
+ const deviceKey=env.direct&&deviceCookie?'device:'+await digest(deviceCookie):''
+ const trusted=deviceKey&&await env.DB.prepare("SELECT id FROM tickets WHERE id=? AND name='@device' AND expires>?").bind(deviceKey,nowDevice).first()
+ if(env.direct&&!trusted&&url.pathname!=='/api/deviceEnroll'){
+  if(url.pathname==='/admin/'&&['GET','HEAD'].includes(req.method))return locked(gate.replace('SETUPFLAG','false').replace('DEVICEFLAG','true'))
+  return fail('Kirish talab qilinadi',403)
+ }
  if(req.method==='GET'||req.method==='HEAD'){
  if(url.pathname==='/market' && req.method==='GET'){
   const q=(sql,...args)=>args.length?env.DB.prepare(sql).bind(...args):env.DB.prepare(sql)
@@ -398,7 +407,7 @@ export default {async fetch(req,env){
   }
  if(!await env.DB.prepare('SELECT id FROM owner_key WHERE id=1').first() && !validSecret(env.ADMIN_CODE))
  return locked('Cloudflare → Settings → Variables and Secrets → ADMIN_CODE maxfiy kodini sozlang (12–96 belgi).',503)
- return locked(gate.replace('SETUPFLAG','false'))
+ return locked(gate.replace('SETUPFLAG','false').replace('DEVICEFLAG','false'))
  }
  return url.pathname==='/'?locked(env.clientOnly?client.replaceAll('/v2/','/v2/app/'):client):locked('Topilmadi',404)
  }
@@ -408,7 +417,7 @@ export default {async fetch(req,env){
  const limit=url.pathname==='/api/config'?750000:4096
  if(Number(req.headers.get('content-length'))>limit)return fail();const raw=await req.text();if(raw.length>limit)return fail();
  const b=JSON.parse(raw),op=url.pathname.slice(5),now=Date.now(),q=(s,...a)=>a.length?env.DB.prepare(s).bind(...a):env.DB.prepare(s);
- const staff=['assetQuote','assetGrant','publishNotice','ownerChat','admin','config','overview','review','adjust','ownerChange','profile','ownerLogout'].includes(op);
+ const staff=['deviceIssue','deviceEnroll','deviceRevoke','assetQuote','assetGrant','publishNotice','ownerChat','admin','config','overview','review','adjust','ownerChange','profile','ownerLogout'].includes(op);
 
  if(staff&&env.clientOnly)return fail('Ruxsat yo‘q',403)
  const key=staff?'__Host-tw2owner':env.clientOnly?'__Host-tw2app':'__Host-tw2';
@@ -421,6 +430,24 @@ export default {async fetch(req,env){
  const who=(await q('SELECT name FROM tickets WHERE id=? AND expires>?',token,now).first())?.name||'';
  const admin=staff&&who==='@',user=staff||who==='@'?'':who;
  const cookie=(v,ttl)=>reply({ok:true},200,{'Set-Cookie':key+'='+v+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age='+ttl});
+ if(op==='deviceIssue'||op==='deviceRevoke'){
+  if(!admin||env.direct||!access)return fail('Faqat admin',403)
+  if(op==='deviceRevoke'){
+   await q("DELETE FROM tickets WHERE name IN ('@device','@pair')").run()
+   return reply({ok:true})
+  }
+  const pair=crypto.randomUUID()
+  await env.DB.batch([q("DELETE FROM tickets WHERE name='@pair'"),q("INSERT INTO tickets VALUES(?,'@pair',?)",'pair:'+await digest(pair),now+60000)])
+  return reply({pair})
+ }
+ if(op==='deviceEnroll'){
+  if(!env.direct||!uuid(b.pair))return fail('Ruxsat yo‘q',403)
+  const used=await q("DELETE FROM tickets WHERE id=? AND name='@pair' AND expires>?",'pair:'+await digest(b.pair),now).run()
+  if(!used.meta.changes)return fail('Ruxsat yo‘q',403)
+  const id=crypto.randomUUID(),ttl=90*86400
+  await env.DB.batch([q("DELETE FROM tickets WHERE name='@device'"),q("INSERT INTO tickets VALUES(?,'@device',?)",'device:'+await digest(id),now+ttl*1000)])
+  return reply({ok:true},200,{'Set-Cookie':'__Host-tw2device='+id+'; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age='+ttl})
+ }
  if(op==='logout'||op==='ownerLogout'){await q('DELETE FROM tickets WHERE id=?',token).run();return cookie('',0)}
  if(['register','login','admin'].includes(op)){
  await q('DELETE FROM attempts WHERE CAST(substr(ip,instr(ip,"|")+1) AS INTEGER)<?'.replace('"|"',"'|'"),Math.floor(now/600000)-1).run();
@@ -472,7 +499,7 @@ export default {async fetch(req,env){
  const row=admin?await q('SELECT * FROM owner_key WHERE id=1').first():await q('SELECT * FROM profiles WHERE name=?',user).first()
  if(!row||row.hash!==await hash(b.old,row.salt))return fail('Amaldagi kod xato')
  const salt=crypto.randomUUID(),h=await hash(b.pin,salt)
- await env.DB.batch([admin?q('UPDATE owner_key SET hash=?,salt=? WHERE id=1',h,salt):q('UPDATE profiles SET hash=?,salt=? WHERE name=?',h,salt,user),q('DELETE FROM tickets WHERE name=? AND id<>?',who,token)])
+ await env.DB.batch([admin?q('UPDATE owner_key SET hash=?,salt=? WHERE id=1',h,salt):q('UPDATE profiles SET hash=?,salt=? WHERE name=?',h,salt,user),q('DELETE FROM tickets WHERE name=? AND id<>?',who,token),...(admin?[q("DELETE FROM tickets WHERE name IN ('@device','@pair')")]:[])])
  return reply({ok:true})
  }
  const {cfg,rev}=await readConfig(q,admin)

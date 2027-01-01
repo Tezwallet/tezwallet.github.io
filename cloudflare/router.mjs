@@ -11,6 +11,7 @@ const tableName=name=>(accountTables.has(name)?'tw2_reset_20270101_a_':'tw2_')+n
 function isolated(db){
  return {prepare(sql){return db.prepare(sql.replace(names,tableName))},batch(items){return db.batch(items)}}
 }
+const directPath=path=>/^\/v2\/(admin\/|admin\.webmanifest|sw\.js|icon(180|192|512)\.png|api\/(deviceEnroll|admin|overview|review|adjust|assetQuote|assetGrant|publishNotice|ownerChat|config|ownerChange|profile|ownerLogout))$/.test(path)
 let initialized
 export default {async fetch(req,env,ctx){
  const url=new URL(req.url)
@@ -27,7 +28,8 @@ export default {async fetch(req,env,ctx){
    return next.fetch(new Request(url.toString(),req),{clientOnly:true},ctx)
   }
  }
- if(!clientOnly&&!req.headers.get('Cf-Access-Authenticated-User-Email'))return new Response('Cloudflare Access orqali kiring.',{status:403})
+ const direct=url.origin==='https://tezwallet-app.tezwallet-uz.workers.dev'&&directPath(url.pathname)
+ if(!clientOnly&&!direct&&!req.headers.get('Cf-Access-Authenticated-User-Email'))return new Response('Cloudflare Access orqali kiring.',{status:403})
  if(!env.DB)return new Response('D1 unavailable',{status:503})
  if(!initialized)initialized=(async()=>{
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS tw2_owner_key(id INTEGER PRIMARY KEY, hash TEXT NOT NULL,salt TEXT NOT NULL)').run()
@@ -36,5 +38,5 @@ export default {async fetch(req,env,ctx){
  })().catch(err=>{initialized=null;throw err})
  await initialized
  url.pathname=url.pathname.slice(clientOnly?7:3)
- return next.fetch(new Request(url.toString(),req),{AI:env.AI,DB:isolated(env.DB),clientOnly,ADMIN_CODE:clientOnly?undefined:env.ADMIN_CODE},ctx)
+ return next.fetch(new Request(url.toString(),req),{AI:env.AI,DB:isolated(env.DB),direct,clientOnly,ADMIN_CODE:clientOnly?undefined:env.ADMIN_CODE},ctx)
 }}
