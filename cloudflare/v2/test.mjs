@@ -421,3 +421,35 @@ assert.equal((await cryptoNews(tokenUser,gammaPage)).body,'')
 assert.equal((await news(tokenUser,gammaPage)).body,'01/01/2027 soat 12:30. Virtual summa 1 500 000 so‘m.')
 assert.equal((await wnews(tokenUser,gammaPage)).body,withdrawText)
 console.log('PASS crypto notice create, edit, read, delete and isolation')
+
+const localeScript=readFileSync(new URL('./i18n.html',import.meta.url),'utf8').split('<script>')[1].split('</script>')[0]
+const langs=['uz','ru','kk','tg','ky']
+const pick={value:'uz',options:langs.map(value=>({value}))}
+let notify,saved='tg'
+const baseNode={nodeType:1,closest:()=>null,matches:()=>false,hasAttribute:()=>false,childNodes:[]}
+const body={...baseNode,childNodes:[]}
+function sampleText(data,parentElement=body){
+ const node={nodeType:3,parentElement,data,isConnected:true}
+ body.childNodes.push(node)
+ return node
+}
+const authLabel=sampleText('Ro‘yxatdan o‘tish'),welcomeLabel=sampleText('Xush kelibsiz, Admin',{...baseNode,id:'welcome'})
+const customText=sampleText('Kirish',{...baseNode,closest:()=>true})
+const browser={alert(){},prompt(){},confirm(){}}
+const doc={body,getElementById:()=>pick,documentElement:{},querySelector:()=>null,addEventListener(){}}
+const storage={getItem:()=>saved,setItem:(key,value)=>saved=value}
+new Function('window','document','MutationObserver','localStorage',localeScript)(browser,doc,class{constructor(cb){notify=cb}observe(){}},storage)
+assert.equal(authLabel.data,'Сабти ном')
+for(const i of [1,2,3,4,0,4,1]){
+ pick.value=langs[i];pick.onchange()
+ assert.equal(saved,langs[i]);assert.equal(doc.documentElement.lang,saved)
+ assert.equal(authLabel.data,['Ro‘yxatdan o‘tish','Регистрация','Тіркелу','Сабти ном','Катталуу'][i])
+ assert.equal(customText.data,'Kirish');assert.ok(welcomeLabel.data.endsWith(', Admin'))
+ const newNode=sampleText('Virtual depozit · Yechish · 500 so‘m')
+ notify([{type:'childList',addedNodes:[newNode]}])
+ if(i){
+ assert.doesNotMatch(newNode.data,/depozit|Yechish|so‘m/)
+ for(const [,message] of source.slice(source.indexOf('function noticeError')).matchAll(/fail\(['"]([^'"]+)['"]/g))assert.notEqual(browser.twTranslate(message),message)
+ }
+}
+console.log('PASS 4 locales, repeated switching, persisted choice, live labels, preserved names and message text, server errors')

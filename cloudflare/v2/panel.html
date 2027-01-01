@@ -139,6 +139,7 @@ async function talk(uid,staffSide=false){
     const div=document.createElement('div'),info=document.createElement('small'),body=document.createElement('p')
     div.className=mine?'bubble mine':'bubble'
     info.textContent=(mine?'Siz':staffSide?'ID '+uid:'Admin')+' · '+new Date(r.created).toLocaleString('ru-RU')+(r.edited&&r.body?' · tahrirlangan':'')
+    if(r.body)body.dataset.raw=""
     body.textContent=r.body||'Xabar o‘chirildi'
     div.append(info,body)
     if(mine&&r.body){
@@ -167,7 +168,7 @@ const titles={crypto:'Kripto hamyon · Admin xabari',deposit:'Depozit · Admin x
 function noticePanel(){
  return ['deposit','crypto','withdraw'].map(kind=>{
   const msg=notices[kind]?.body||''
-  return `<section><h2>${titles[kind]}</h2><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(msg||'Hozircha xabar yo‘q')}</p><button class="primary wide" onclick="editNotice('${kind}')">${msg?'Tahrirlash':'Xabar yozish'}</button>${msg?`<button class="wide" onclick="editNotice('${kind}',true)">Xabarni o‘chirish</button>`:''}</section>`
+  return `<section><h2>${titles[kind]}</h2><p ${msg?'data-raw':''} style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(msg||'Hozircha xabar yo‘q')}</p><button class="primary wide" onclick="editNotice('${kind}')">${msg?'Tahrirlash':'Xabar yozish'}</button>${msg?`<button class="wide" onclick="editNotice('${kind}',true)">Xabarni o‘chirish</button>`:''}</section>`
  }).join('')
 }
 function editNotice(kind,remove=false){
@@ -179,7 +180,7 @@ function editNotice(kind,remove=false){
   await api('publishNotice',{kind,text:remove?'':d.text,version})
   flash=remove?'Xabar o‘chirildi':'Xabar e’lon qilindi'
  },remove?'O‘chirish':'E’lon qilish')
- if(!remove)$('useSample').onclick=()=>{$('form').elements.namedItem('text').value=sample}
+ if(!remove)$('useSample').onclick=()=>{$('form').elements.namedItem('text').value=window.twTranslate?.(sample)??sample}
 }
 let openSettings=false;let cfg=initial, items=[],page=0,user='',admin=true,balanceMasked=false,rev=0;
 const money=x=>Number(x).toLocaleString('ru-RU',{maximumFractionDigits:2}), esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'), types=['Uzcard','HUMO','VISA','Mastercard'],methods=()=>[...cfg.cards.map(([k,n])=>k+' •••• '+n),...(cfg.trc?['USDT TRC20']:[]),...(cfg.bep?['USDT BEP20']:[])];
@@ -312,7 +313,7 @@ function sampleNumber(brand,digits){
 }
 
 function cardsPanel(){
- return '<section><h2>Virtual kartalar</h2><p>16 xonali virtual raqam 0000 bilan boshlanadi. Qolgan 12 raqamni o‘zingiz tanlang.</p>'+cfg.cards.map(([t,n,note='',name=''],i)=>'<div class="line"><b>'+esc(t)+' · '+esc(sampleNumber(t,n))+'</b><p>'+esc(name||'')+'</p>'+(note?'<details><summary>Izoh · '+noteWords(note)+' so‘z</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(note)+'</p></details>':'')+'<div class="walletActions"><button onclick="manageCard('+i+')">Tahrirlash</button><button class="danger" onclick="manageCard('+i+',true)">Olib tashlash</button></div></div>').join('')+(cfg.cards.length<8?'<button class="primary wide" onclick="manageCard()">＋ Karta qo‘shish</button>':'')+'</section>'
+ return '<section><h2>Virtual kartalar</h2><p>16 xonali virtual raqam 0000 bilan boshlanadi. Qolgan 12 raqamni o‘zingiz tanlang.</p>'+cfg.cards.map(([t,n,note='',name=''],i)=>'<div class="line"><b>'+esc(t)+' · '+esc(sampleNumber(t,n))+'</b><p><span data-raw>'+esc(name||'')+'</span></p>'+(note?'<details><summary>Izoh · '+noteWords(note)+' so‘z</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere"><span data-raw>'+esc(note)+'</span></p></details>':'')+'<div class="walletActions"><button onclick="manageCard('+i+')">Tahrirlash</button><button class="danger" onclick="manageCard('+i+',true)">Olib tashlash</button></div></div>').join('')+(cfg.cards.length<8?'<button class="primary wide" onclick="manageCard()">＋ Karta qo‘shish</button>':'')+'</section>'
 }
 function noteWords(value){return (value.match(/\S+/gu)||[]).length}
 function manageCard(i=cfg.cards.length,remove=false){
@@ -338,7 +339,7 @@ function manageCard(i=cfg.cards.length,remove=false){
  const count=noteWords($('cardNote').value),over=count>500
  $('noteCount').textContent=count+' / 500 so‘z'+(over?' · '+(count-500)+' ta ortiqcha':' · Faqat admin ko‘radi')
  $('noteCount').style.color=over?'#ff9b9b':'#ffdc81'
- $('cardNote').setCustomValidity(over?'Izoh 500 so‘zdan oshmasin.':'')
+ $('cardNote').setCustomValidity(over?window.twTranslate('Izoh 500 so‘zdan oshmasin.'):'')
  $('submit').disabled=over
  }
  $('cardNote').oninput=countNote;countNote()
@@ -389,7 +390,7 @@ function panelRender(){
 function manage(uid,lock){
  const u=users.find(x=>x.uid===uid);
  const title=lock?(u.blocked?'Blokdan chiqarish':'Bloklash'):'Ismni o‘zgartirish';
- box(title+' · ID '+uid,lock?'<p>'+esc(u.display)+(u.blocked?' hisobiga qayta kira oladi.':' hisobidan chiqariladi. So‘rovlar saqlanadi.')+'</p>':'<label>Yangi ism<input name="display" value="'+esc(u.display)+'" required maxlength="45"></label>',async d=>{
+ box(title+' · ID '+uid,lock?'<p><span data-raw>'+esc(u.display)+'</span>'+(u.blocked?' hisobiga qayta kira oladi.':' hisobidan chiqariladi. So‘rovlar saqlanadi.')+'</p>':'<label>Yangi ism<input name="display" value="'+esc(u.display)+'" required maxlength="45"></label>',async d=>{
  await api('profile',{uid,action:lock?(u.blocked?'unlock':'lock'):'rename',display:d.display});flash='ID '+uid+' · Saqlandi'
  },title)
 }
@@ -399,11 +400,11 @@ function activityInfo(x){
 }
 function rows(){
  const match=x=>!filterId||String(x.uid)===filterId;
- $('rows').innerHTML=page===0?entries(items.filter(x=>match(x)&&(!filterState||x.status===filterState)),true):users.filter(match).map(x=>'<div class="line"><div class="row"><b>ID '+x.uid+' · '+esc(x.display)+'</b><i>'+uz(x.balance)+'</i></div><small>Band · '+uz(x.held)+'</small>'+activityInfo(x)+(x.blocked?'<p class="danger">Bloklangan</p>':'<button class="wide" onclick="adjust('+x.uid+')">Hisobni o‘zgartirish</button>')+'<button class="wide" onclick="talk('+x.uid+',true)">'+(x.latest>Number(sessionStorage.getItem('seen-v2-true-'+x.uid)||0)?'● Yangi xabar · ':'')+'Chat · ID '+x.uid+'</button><div class="manage"><button onclick="manage('+x.uid+',false)">Ismni o‘zgartirish</button><button class="danger" onclick="manage('+x.uid+',true)">'+(x.blocked?'Blokdan chiqarish':'Bloklash')+'</button></div></div>').join('')||'ID topilmadi'
+ $('rows').innerHTML=page===0?entries(items.filter(x=>match(x)&&(!filterState||x.status===filterState)),true):users.filter(match).map(x=>'<div class="line"><div class="row"><b>ID '+x.uid+' · <span data-raw>'+esc(x.display)+'</span></b><i>'+uz(x.balance)+'</i></div><small>Band · '+uz(x.held)+'</small>'+activityInfo(x)+(x.blocked?'<p class="danger">Bloklangan</p>':'<button class="wide" onclick="adjust('+x.uid+')">Hisobni o‘zgartirish</button>')+'<button class="wide" onclick="talk('+x.uid+',true)">'+(x.latest>Number(sessionStorage.getItem('seen-v2-true-'+x.uid)||0)?'● Yangi xabar · ':'')+'Chat · ID '+x.uid+'</button><div class="manage"><button onclick="manage('+x.uid+',false)">Ismni o‘zgartirish</button><button class="danger" onclick="manage('+x.uid+',true)">'+(x.blocked?'Blokdan chiqarish':'Bloklash')+'</button></div></div>').join('')||'ID topilmadi'
 }
 function review(id){
  const x=items.find(a=>a.id===id),u=users.find(a=>a.uid===x.uid);
- box('So‘rov #'+id,'<b>ID '+x.uid+' · '+esc(u.display)+'</b>'+entries([x])+'<p>Tasdiqlansa · '+uz(u.balance)+' → '+uz(u.balance+x.delta)+'</p><label>Qaror<select name="status" required><option value="">Tanlang</option><option value="approved" '+(u.blocked?'disabled':'')+'>Tasdiqlash</option><option value="rejected">Rad etish</option></select></label><label>Mijozga izoh<input name="note" maxlength="120"></label>',async d=>{
+ box('So‘rov #'+id,'<b>ID '+x.uid+' · <span data-raw>'+esc(u.display)+'</span></b>'+entries([x])+'<p>Tasdiqlansa · '+uz(u.balance)+' → '+uz(u.balance+x.delta)+'</p><label>Qaror<select name="status" required><option value="">Tanlang</option><option value="approved" '+(u.blocked?'disabled':'')+'>Tasdiqlash</option><option value="rejected">Rad etish</option></select></label><label>Mijozga izoh<input name="note" maxlength="120"></label>',async d=>{
  await api('review',{...d,id,uid:x.uid});flash='ID '+x.uid+' · #'+id+' · '+states[d.status]
  },'Qarorni saqlash')
 }
@@ -425,10 +426,10 @@ function calculate(){
 }
 function entries(list,owner=false){
  return list.map(x=>`<div class="line"><small>Simulyator · Virtual amal</small><div class="row"><b>${owner?'ID '+x.uid+' · ':''}${kinds[x.kind]} #${x.id}</b><b>${x.delta>0?'+':''}${owner?uz(x.delta):val(x.delta)}</b></div>
- <div class="row"><small>${esc(x.method)} · ${new Date(x.created).toLocaleString('ru-RU')}</small><span class="${x.status}">${states[x.status]}</span></div>
+ <div class="row"><small data-method>${esc(x.method)} · ${new Date(x.created).toLocaleString('ru-RU')}</small><span class="${x.status}">${states[x.status]}</span></div>
  <small>${uz(x.delta)} · 1 USD = ${money(x.rate)} UZS${x.unit==='USD'?' · '+esc(x.amount)+' USD':''}</small>
 
- ${x.note?'<p>'+esc(x.note)+'</p>':''}
+ ${x.note?'<p><span data-raw>'+esc(x.note)+'</span></p>':''}
  ${owner&&x.status==='pending'?'<button class="primary wide" onclick="review('+x.id+')">Ko‘rib chiqish</button>':''}</div>`).join('')||'<p>Amaliyot topilmadi.</p>'
 }
 async function logout(){await api(admin?'ownerLogout':'logout');location.reload()}

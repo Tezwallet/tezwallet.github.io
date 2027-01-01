@@ -1,3 +1,4 @@
+import translations from './i18n.html'
 import gate from './gate.html'
 import client from './client.html'
 import panel from './panel.html'
@@ -188,11 +189,11 @@ async function readConfig(q,admin){
 const noticeId=kind=>kind==='crypto'?3:kind==='withdraw'?2:kind==='deposit'||kind===undefined?1:0
 function noticeError(msg){
  if(msg.length>600)return 'Izoh 600 belgidan oshmasin.'
- if(/(?:[0-9][^a-zA-ZА-Яа-яЁёЎўҚқҒғҲҳ0-9]*){12}[0-9]/u.test(msg))
+ if(/(?:[0-9][^a-zA-ZА-Яа-яЁёЎўҚқҒғҲҳӘәІіҢңҮүҰұӨөҺһҶҷӢӣӮӯ0-9]*){12}[0-9]/u.test(msg))
   return 'To‘liq karta raqamini kiritmang. Sana, vaqt va summani so‘z bilan ajrating.'
  if(/(?:https?:|www\.|[a-zа-я0-9]{24}|[a-zа-я0-9]\.[a-zа-я]{2,}\b)/i.test(msg))
   return 'Izohga havola yoki to‘lov rekvizitlarini kiritmang.'
- if(!/^[0-9%$+№€a-zA-ZА-Яа-яЁёЎўҚқҒғҲҳ ’‘ʻʼ'“”!?.,:()\/\n\r–—-]*$/u.test(msg))
+ if(!/^[0-9%$+№€a-zA-ZА-Яа-яЁёЎўҚқҒғҲҳӘәІіҢңҮүҰұӨөҺһҶҷӢӣӮӯ ’‘ʻʼ'“”!?.,:()\/\n\r–—-]*$/u.test(msg))
   return 'Oddiy matn, raqam va tinish belgilaridan foydalaning.'
  return ''
 }
@@ -218,7 +219,7 @@ export default {async fetch(req,env){
 
  if(url.pathname==='/robots.txt')return new Response('User-agent: *\nDisallow: /')
  const access=req.headers.get('Cf-Access-Authenticated-User-Email')
- const locked=(html,status=200)=>new Response(html,{status,headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'}});
+ const locked=(html,status=200)=>new Response(html.replace(/<\/body>|<\/html>/i,end=>translations+end),{status,headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'}});
  if(!access&&!env.clientOnly)return locked('Cloudflare Access orqali kiring.',403)
  if(!env.DB)return locked('DB ulanishi topilmadi',503)
  try{await setup(env.DB)}catch{return locked('DB sozlamasini tekshiring',503)}
@@ -228,8 +229,8 @@ export default {async fetch(req,env){
   const data=await dex(q,null)
   const all=Object.values(data.quotes)
   const list=all.filter(x=>x.change>=100&&x.change<=10000).sort((a,b)=>b.change-a.change)
-  const rows=list.map(x=>'<article><b>'+x.name+' · '+x.net+'</b> <strong>+'+x.change.toFixed(2)+'%</strong><br>$'+x.p+' · '+x.source+'<small>'+x.addr+'</small></article>').join('')
-  return locked(`<!doctype html><html lang="uz"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TezWallet V2 · DEX</title><style>body{font:15px system-ui;background:#101117;color:#eee;margin:auto;max-width:600px;padding:18px}a,h2{color:#ffda79}strong{float:right;color:#85e8ca}article{padding:16px;background:#191b23;border:1px solid #363740;border-radius:18px;margin:10px 0;line-height:1.65}small{display:block;overflow-wrap:anywhere;color:#aeb4c3}</style><a href="/v2/">← TezWallet V2</a><h2>DEX va memkoinlar</h2><p>24 soat · +100% – 10 000%</p><p>Kuzatilgan juftliklar · ${all.length} &nbsp; Mos kelganlar · ${list.length}</p><small>${all.some(x=>x.old)?'Saqlangan eski narxlar · ':''}${new Date(data.created).toISOString()} · UTC</small><p><a href="/v2/market">Yangilash</a></p>${rows||(all.length?'Mos juftlik topilmadi.':'Ma’lumot olinmadi.')}</html>`)
+  const rows=list.map(x=>'<article data-raw><b>'+x.name+' · '+x.net+'</b> <strong>+'+x.change.toFixed(2)+'%</strong><br>$'+x.p+' · '+x.source+'<small>'+x.addr+'</small></article>').join('')
+  return locked(`<!doctype html><html lang="uz"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TezWallet V2 · DEX</title><style>body{font:15px system-ui;background:#101117;color:#eee;margin:auto;max-width:600px;padding:18px}a,h2{color:#ffda79}strong{float:right;color:#85e8ca}article{padding:16px;background:#191b23;border:1px solid #363740;border-radius:18px;margin:10px 0;line-height:1.65}small{display:block;overflow-wrap:anywhere;color:#aeb4c3}</style><a href="/v2/">← TezWallet V2</a> ${client.match(/<select class="lang" id="lang">.*?<\/select>/)[0]}<h2>DEX va memkoinlar</h2><p>24 soat · +100% – 10 000%</p><p>Kuzatilgan juftliklar · ${all.length} &nbsp; Mos kelganlar · ${list.length}</p><small>${all.some(x=>x.old)?'Saqlangan eski narxlar · ':''}${new Date(data.created).toISOString()} · UTC</small><p><a href="/v2/market">Yangilash</a></p>${rows||(all.length?'Mos juftlik topilmadi.':'Ma’lumot olinmadi.')}</html>`)
  }
  if(['/admin','/admin/','/admin.html'].includes(url.pathname)){
  const token=req.headers.get('cookie')?.match(/(?:^|; *)__Host-tw2owner=([a-f0-9-]+)/)?.[1]||''
