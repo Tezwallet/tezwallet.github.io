@@ -453,3 +453,62 @@ for(const i of [1,2,3,4,0,4,1]){
  }
 }
 console.log('PASS 4 locales, repeated switching, persisted choice, live labels, preserved names and message text, server errors')
+
+let modelCalls=0
+env.AI={async run(model,{messages}){
+ modelCalls++
+ const input=messages[1].content
+ assert.ok(!input.includes('15000'))
+ const output=input==='Salom'?'Сәлем':input==='Сәлем'?'Salom':input==='Xato'?'500':input.replace('Soat','Сағат').replace('kuting','күтіңіз')
+ return {choices:[{message:{content:output},finish_reason:'stop'}]}
+}}
+const chatOp=(action,more={})=>callRoute('ownerChat',{uid:proof.me.uid,action,...more},O.ticket,true).then(x=>x.data)
+const readTranslation=async(row,token=tokenUser,pageKey=gammaPage)=>(await remote('api/chat',{pageKey,action:'translate',id:row.id,version:row.edited??row.created,translateTo:'kk'},token)).json()
+const firstMT=(await chatOp('post',{text:'Salom'})).rows.at(-1)
+assert.equal((await readTranslation(firstMT,moreCookie,newPage)).translation,'')
+assert.equal((await readTranslation(firstMT)).translation,'Сәлем')
+assert.equal((await readTranslation(firstMT)).translation,'Сәлем')
+assert.equal(modelCalls,1)
+const nextMT=(await chatOp('edit',{id:firstMT.id,text:'Soat 12:30 kuting'})).rows.at(-1)
+assert.equal((await readTranslation(firstMT)).translation,'')
+assert.equal((await readTranslation(nextMT)).translation,'Сағат 12:30 күтіңіз')
+await chatOp('remove',{id:firstMT.id})
+assert.equal((await readTranslation(nextMT)).translation,'')
+assert.equal(db.prepare("SELECT count(*) n FROM tw2_mt WHERE scope='chat'").get().n,0)
+console.log('PASS chat translation permissions, cache, edit and delete')
+const incoming=(await (await remote('api/chat',{action:'post',text:'Сәлем'},tokenUser)).json()).rows.at(-1)
+assert.equal((await chatOp('translate',{id:incoming.id,version:incoming.created,translateTo:'uz'})).translation,'Salom')
+const badMT=(await chatOp('post',{text:'Xato'})).rows.at(-1)
+assert.equal((await readTranslation(badMT)).translation,'')
+await chatOp('clear',{last:badMT.id})
+assert.equal(db.prepare("SELECT count(*) n FROM tw2_mt WHERE scope='chat'").get().n,0)
+console.log('PASS reverse translation, refusal of altered numbers and thread cleanup')
+for(const kind of ['deposit','crypto','withdraw']){
+ const getNote=async extra=>(await remote('api/state',{noticeOnly:true,kind,...extra},tokenUser)).json()
+ const version=(await getNote({})).version+1
+ await callRoute('publishNotice',{kind,text:'Soat 12:30 kuting 15000',version:version-1},O.ticket,true)
+ const tr=await getNote({version,translateTo:'kk'})
+ assert.equal(tr.translation,'Сағат 12:30 күтіңіз 15000')
+ assert.equal((await getNote({})).body,'Soat 12:30 kuting 15000')
+ assert.equal((await getNote({version,translateTo:'bad'})).translation,'')
+ await callRoute('publishNotice',{kind,text:'',version},O.ticket,true)
+ assert.equal((await getNote({version,translateTo:'kk'})).translation,'')
+}
+console.log('PASS card, crypto and withdrawal messages keep their own originals, times and amounts')
+const makeTextNode=()=>({isConnected:true,style:{},closest:()=>null,setAttribute(){},replaceChildren(...list){this.children=list}})
+doc.createElement=makeTextNode
+const shown=makeTextNode()
+pick.value='kk';pick.onchange()
+browser.twMessage(shown,'Salom',1,async code=>({translation:code==='kk'?'Сәлем':'Привет'}))
+await Promise.resolve()
+assert.equal(shown.children[0].textContent,'Сәлем')
+shown.children[1].onclick()
+assert.equal(shown.children[0].textContent,'Salom')
+pick.value='ru';pick.onchange()
+await Promise.resolve()
+assert.equal(shown.children[0].textContent,'Привет')
+browser.twMessage(shown,'Old',2,async()=>({translation:'Старое'}))
+browser.twMessage(shown,'New',3,async()=>({translation:'Новое'}))
+await Promise.resolve()
+assert.equal(shown.children[0].textContent,'Новое')
+console.log('PASS original toggle, language switch and stale translation race')

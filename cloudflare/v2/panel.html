@@ -150,6 +150,8 @@ async function talk(uid,staffSide=false){
      div.append(edit,remove)
     }
     log.append(div)
+    if(!mine&&r.body)window.twMessage?.(body,r.body,'chat:'+r.id+':'+(r.edited??r.created),
+     translateTo=>api(staffSide?'ownerChat':'chat',{uid,action:'translate',id:r.id,version:r.edited??r.created,translateTo}))
    }
    if(bottom)log.scrollTop=log.scrollHeight
   }catch(e){if(session===chatSeq)error.textContent=e.message}

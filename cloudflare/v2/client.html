@@ -266,6 +266,8 @@ async function talk(uid,staffSide=false){
      div.append(edit,remove)
     }
     log.append(div)
+    if(!mine&&r.body)window.twMessage?.(body,r.body,'chat:'+r.id+':'+(r.edited??r.created),
+     translateTo=>api(staffSide?'ownerChat':'chat',{uid,action:'translate',id:r.id,version:r.edited??r.created,translateTo}))
    }
    if(bottom)log.scrollTop=log.scrollHeight
   }catch(e){if(session===chatSeq)error.textContent=e.message}
@@ -483,8 +485,11 @@ function watchNotice(node,kind='deposit'){
   busy=true
   try{
    const data=await api('state',{noticeOnly:true,kind})
-   if(valid()){node.setAttribute?.("data-raw","");node.textContent=data.body;node.parentElement.hidden=!data.body}
-  }catch{if(valid()){node.removeAttribute?.("data-raw");node.textContent='Xabarni yangilab bo‘lmadi';node.parentElement.hidden=false}}
+   if(valid()){node.setAttribute?.("data-raw","");node.parentElement.hidden=!data.body
+    if(window.twMessage)window.twMessage(node,data.body,kind+':'+data.version,
+     translateTo=>api('state',{noticeOnly:true,kind,version:data.version,translateTo}))
+    else node.textContent=data.body}
+  }catch{if(valid()){window.twMessage?.(node,'','',null);node.removeAttribute?.("data-raw");node.textContent='Xabarni yangilab bo‘lmadi';node.parentElement.hidden=false}}
   finally{busy=false}
  }
  const timer=setInterval(sync,4000)
@@ -504,6 +509,7 @@ function openModal(type){
   function selectNotice(kind){
    stopNotice?.()
    const node=$('depositNotice')
+   globalThis.twMessage?.(node,'','',null)
    node.textContent=''
    node.parentElement.hidden=true
    stopNotice=watchNotice(node,kind)

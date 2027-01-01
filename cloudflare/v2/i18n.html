@@ -380,13 +380,82 @@ function scan(node){
  for(const child of node.childNodes)scan(child)
 }
 const observer=new MutationObserver(records=>{
+ prune()
  for(const r of records){
   if(r.type==='childList'){for(const child of r.addedNodes)if(child.isConnected)scan(child)}
   else if(r.type==='attributes')visit(r.target,r.attributeName)
   else visit(r.target,'')
  }
 })
+// Text written by people is separate from the interface dictionary.
+const live=new Map()
+const labels={
+ uz:['Asl matn','Tarjimani ko‘rish','Avtomatik tarjima'],
+ ru:['Оригинал','Показать перевод','Автоперевод'],
+ kk:['Түпнұсқа','Аударманы көру','Автоматты аударма'],
+ ky:['Түп нуска','Котормону көрүү','Автоматтык котормо'],
+ tg:['Матни аслӣ','Намоиши тарҷума','Тарҷумаи худкор'],
+ en:['Original','Show translation','Automatic translation']
+}
+const visible=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+ for(const entry of entries){
+  const job=live.get(entry.target)
+  if(job&&entry.isIntersecting)job.run()
+ }
+}):null
+function forget(node){
+ visible?.unobserve(node)
+ live.delete(node)
+}
+function prune(){
+ for(const node of live.keys())if(!node.isConnected)forget(node)
+}
+window.twMessage=(node,source,key,load)=>{
+ prune()
+ const code=select.value
+ const old=live.get(node)
+ if(old&&old.code===code&&old.key===key&&old.source===source){
+  if(old.retry<Date.now())old.run()
+  return
+ }
+ forget(node)
+ node.setAttribute('data-raw','')
+ node.textContent=source
+ if(!source||!labels[code])return
+ const job={source,code,key,load,retry:Infinity,async run(){
+  if(job.pending||job.done||live.get(node)!==job||!node.isConnected||job.retry!==Infinity&&job.retry>Date.now())return
+  job.pending=true
+  try{
+   const known=table.has(source)&&index>0
+   const {translation}=known?{translation:t(source)}:await load(code)
+   if(!translation){job.retry=Date.now()+65000;return}
+   job.done=true
+   if(!node.isConnected||live.get(node)!==job||code!==select.value||translation===source||node.textContent!==source)return
+   const log=node.closest('#conversation')
+   const stick=log&&log.scrollHeight-log.scrollTop-log.clientHeight<60
+   const span=document.createElement('span'),toggle=document.createElement('button')
+   toggle.type='button'
+   toggle.style.cssText='display:block;color:#ffda79;background:transparent;border:0;font-size:12px;margin:5px 0 0;padding:3px 0;width:auto;min-height:0'
+   let original=false
+   function paint(){
+    span.textContent=original?source:translation
+    toggle.textContent=original?labels[code][1]:labels[code][2]+' · '+labels[code][0]
+   }
+   toggle.onclick=()=>{original=!original;paint()}
+   paint()
+   node.replaceChildren(span,toggle)
+   if(stick)log.scrollTop=log.scrollHeight
+  }catch{job.retry=Date.now()+65000}
+  finally{job.pending=false}
+ }}
+ live.set(node,job)
+ if(visible)visible.observe(node)
+ else job.run()
+}
+
 function change(){
+ prune()
+ for(const [node,j] of [...live])window.twMessage(node,j.source,j.key,j.load)
  const code=select.value||'uz'
  index=languages.indexOf(code)
  document.documentElement.lang=code

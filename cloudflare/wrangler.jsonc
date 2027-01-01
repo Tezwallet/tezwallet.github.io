@@ -1,5 +1,6 @@
 {
   "name": "tezwallet-github-io",
+  "ai": {"binding":"AI"},
   "main": "router.mjs",
   "compatibility_date": "2025-10-24",
   "rules": [
