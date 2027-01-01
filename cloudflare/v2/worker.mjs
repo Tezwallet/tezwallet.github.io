@@ -7,10 +7,13 @@ let prepared;
 async function setup(db){
  if(!db)throw Error('DB binding');
  if(!prepared)prepared=(async()=>{for(const sql of [
+ "CREATE TABLE IF NOT EXISTS tw2_asset_grants(id INTEGER PRIMARY KEY,nonce TEXT UNIQUE NOT NULL,uid INTEGER NOT NULL REFERENCES profiles(uid),symbol TEXT NOT NULL,qty INTEGER NOT NULL CHECK(qty>0),method TEXT NOT NULL,rate INTEGER NOT NULL,amount INTEGER NOT NULL,created INTEGER NOT NULL)",
  "CREATE TABLE IF NOT EXISTS tw2_graph(symbol TEXT PRIMARY KEY,checked INTEGER NOT NULL,payload TEXT NOT NULL)",
  "CREATE TABLE IF NOT EXISTS tw2_mt(scope TEXT,ref INTEGER,rev INTEGER,target TEXT,result TEXT,stamp INTEGER,PRIMARY KEY(scope,ref,rev,target))",
  "CREATE TABLE IF NOT EXISTS tw2_mt_usage(day INTEGER PRIMARY KEY,n INTEGER)",
- "CREATE TABLE IF NOT EXISTS tw2_crypto_notice(id INTEGER PRIMARY KEY, body TEXT NOT NULL, version INTEGER NOT NULL)","INSERT OR IGNORE INTO tw2_crypto_notice VALUES(1,'',0)","INSERT OR IGNORE INTO tw2_crypto_notice VALUES(2,'',0)","INSERT OR IGNORE INTO tw2_crypto_notice(id,body,version) SELECT 3,body,0 FROM tw2_crypto_notice WHERE id=1","CREATE TABLE IF NOT EXISTS login_activity(uid INTEGER PRIMARY KEY, signed_in INTEGER NOT NULL, seen INTEGER NOT NULL)","CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT,uid INTEGER NOT NULL,author TEXT NOT NULL,body TEXT,created INTEGER NOT NULL,edited INTEGER)","CREATE INDEX IF NOT EXISTS messages_uid ON messages(uid,id)","CREATE TABLE IF NOT EXISTS owner_key (id INTEGER PRIMARY KEY,hash TEXT NOT NULL,salt TEXT NOT NULL)","CREATE TABLE IF NOT EXISTS member_cards(uid INTEGER PRIMARY KEY,brand TEXT,last4 TEXT)","CREATE TABLE IF NOT EXISTS locked_users(uid INTEGER PRIMARY KEY)","CREATE TABLE IF NOT EXISTS profiles(uid INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE NOT NULL,display TEXT NOT NULL,hash TEXT NOT NULL,salt TEXT NOT NULL)", "CREATE TABLE IF NOT EXISTS tickets(id TEXT PRIMARY KEY,name TEXT,expires INTEGER)", "CREATE TABLE IF NOT EXISTS prefs(id INTEGER PRIMARY KEY,data TEXT,rev INTEGER)", "INSERT OR IGNORE INTO prefs VALUES(1,NULL,0)", "CREATE TABLE IF NOT EXISTS attempts(ip TEXT PRIMARY KEY,n INTEGER)", "CREATE TABLE IF NOT EXISTS requests(\n id INTEGER PRIMARY KEY AUTOINCREMENT,nonce TEXT UNIQUE NOT NULL,uid INTEGER NOT NULL REFERENCES profiles(uid),\n kind TEXT NOT NULL,method TEXT NOT NULL,delta INTEGER NOT NULL CHECK(delta<>0),\n rate INTEGER NOT NULL,unit TEXT NOT NULL,amount TEXT NOT NULL,\n status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected')),\n created INTEGER NOT NULL,finished INTEGER,note TEXT NOT NULL DEFAULT '')", "CREATE INDEX IF NOT EXISTS by_uid ON requests(uid,id)", "CREATE VIEW IF NOT EXISTS accounts AS SELECT p.uid,p.display,\n COALESCE(SUM(CASE WHEN r.status='approved' THEN r.delta ELSE 0 END),0) AS balance,\n COALESCE(SUM(CASE WHEN r.status='pending' AND r.delta<0 THEN -r.delta ELSE 0 END),0) AS held\n FROM profiles p LEFT JOIN requests r ON p.uid=r.uid GROUP BY p.uid","CREATE TABLE IF NOT EXISTS applied_changes(name TEXT PRIMARY KEY)", "CREATE TABLE IF NOT EXISTS market_snap(id TEXT PRIMARY KEY,created INTEGER,data TEXT)", "CREATE VIEW IF NOT EXISTS holdings AS SELECT uid,json_extract(method,'$.symbol') symbol,\n SUM(CASE WHEN status='approved' THEN (CASE WHEN kind='buy' THEN 1 ELSE -1 END)*json_extract(method,'$.qty') ELSE 0 END) total,\n SUM(CASE WHEN kind='buy' AND status='approved' THEN json_extract(method,'$.qty') WHEN kind='sell' AND status IN ('pending','approved') THEN -json_extract(method,'$.qty') ELSE 0 END) available\n FROM requests WHERE kind IN ('buy','sell') GROUP BY uid,json_extract(method,'$.symbol')"])await db.prepare(sql).run()})().catch(e=>{prepared=null;throw e});
+ "CREATE TABLE IF NOT EXISTS tw2_crypto_notice(id INTEGER PRIMARY KEY, body TEXT NOT NULL, version INTEGER NOT NULL)","INSERT OR IGNORE INTO tw2_crypto_notice VALUES(1,'',0)","INSERT OR IGNORE INTO tw2_crypto_notice VALUES(2,'',0)","INSERT OR IGNORE INTO tw2_crypto_notice(id,body,version) SELECT 3,body,0 FROM tw2_crypto_notice WHERE id=1","CREATE TABLE IF NOT EXISTS login_activity(uid INTEGER PRIMARY KEY, signed_in INTEGER NOT NULL, seen INTEGER NOT NULL)","CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT,uid INTEGER NOT NULL,author TEXT NOT NULL,body TEXT,created INTEGER NOT NULL,edited INTEGER)","CREATE INDEX IF NOT EXISTS messages_uid ON messages(uid,id)","CREATE TABLE IF NOT EXISTS owner_key (id INTEGER PRIMARY KEY,hash TEXT NOT NULL,salt TEXT NOT NULL)","CREATE TABLE IF NOT EXISTS member_cards(uid INTEGER PRIMARY KEY,brand TEXT,last4 TEXT)","CREATE TABLE IF NOT EXISTS locked_users(uid INTEGER PRIMARY KEY)","CREATE TABLE IF NOT EXISTS profiles(uid INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE NOT NULL,display TEXT NOT NULL,hash TEXT NOT NULL,salt TEXT NOT NULL)", "CREATE TABLE IF NOT EXISTS tickets(id TEXT PRIMARY KEY,name TEXT,expires INTEGER)", "CREATE TABLE IF NOT EXISTS prefs(id INTEGER PRIMARY KEY,data TEXT,rev INTEGER)", "INSERT OR IGNORE INTO prefs VALUES(1,NULL,0)", "CREATE TABLE IF NOT EXISTS attempts(ip TEXT PRIMARY KEY,n INTEGER)", "CREATE TABLE IF NOT EXISTS requests(\n id INTEGER PRIMARY KEY AUTOINCREMENT,nonce TEXT UNIQUE NOT NULL,uid INTEGER NOT NULL REFERENCES profiles(uid),\n kind TEXT NOT NULL,method TEXT NOT NULL,delta INTEGER NOT NULL CHECK(delta<>0),\n rate INTEGER NOT NULL,unit TEXT NOT NULL,amount TEXT NOT NULL,\n status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected')),\n created INTEGER NOT NULL,finished INTEGER,note TEXT NOT NULL DEFAULT '')", "CREATE INDEX IF NOT EXISTS by_uid ON requests(uid,id)", "CREATE VIEW IF NOT EXISTS accounts AS SELECT p.uid,p.display,\n COALESCE(SUM(CASE WHEN r.status='approved' THEN r.delta ELSE 0 END),0) AS balance,\n COALESCE(SUM(CASE WHEN r.status='pending' AND r.delta<0 THEN -r.delta ELSE 0 END),0) AS held\n FROM profiles p LEFT JOIN requests r ON p.uid=r.uid GROUP BY p.uid","CREATE TABLE IF NOT EXISTS applied_changes(name TEXT PRIMARY KEY)", "CREATE TABLE IF NOT EXISTS market_snap(id TEXT PRIMARY KEY,created INTEGER,data TEXT)", "CREATE VIEW IF NOT EXISTS holdings AS SELECT uid,json_extract(method,'$.symbol') symbol,\n SUM(CASE WHEN status='approved' THEN (CASE WHEN kind='buy' THEN 1 ELSE -1 END)*json_extract(method,'$.qty') ELSE 0 END) total,\n SUM(CASE WHEN kind='buy' AND status='approved' THEN json_extract(method,'$.qty') WHEN kind='sell' AND status IN ('pending','approved') THEN -json_extract(method,'$.qty') ELSE 0 END) available\n FROM requests WHERE kind IN ('buy','sell') GROUP BY uid,json_extract(method,'$.symbol')",
+ "CREATE VIEW IF NOT EXISTS tw2_portfolio AS SELECT uid,symbol,SUM(total) AS total,SUM(available) AS available FROM (SELECT uid,symbol,total,available FROM holdings UNION ALL SELECT uid,symbol,qty,qty FROM tw2_asset_grants) GROUP BY uid,symbol",
+ "CREATE VIEW IF NOT EXISTS tw2_activity AS SELECT id,uid,kind,method,delta,rate,unit,amount,status,created,finished,note FROM requests UNION ALL SELECT -id,uid,'buy',method,0,rate,'UZS',amount,'approved',created,created,'Admin' FROM tw2_asset_grants"])await db.prepare(sql).run()})().catch(e=>{prepared=null;throw e});
  return prepared;
 }
 const reply=(data,status=200,extra={})=>Response.json(data,{status,headers:{'Cache-Control':'no-store',...extra}});
@@ -63,7 +66,7 @@ const dexKey=/^dex:(solana|base|eth|bsc):[a-zA-Z0-9]{25,65}$/
 async function dex(q,uid){
  const now=Date.now(),id='dex-'+crypto.randomUUID()
  const cached=await q("SELECT * FROM market_snap WHERE id LIKE 'dex-%' ORDER BY created DESC LIMIT 1").first()
- const holdings=uid===null?[]:(await q("SELECT DISTINCT symbol FROM holdings WHERE total>0 AND symbol LIKE 'dex:%'").all()).results.map(x=>x.symbol).filter(k=>dexKey.test(k))
+ const holdings=uid===null?[]:(await q("SELECT DISTINCT symbol FROM tw2_portfolio WHERE total>0 AND symbol LIKE 'dex:%'").all()).results.map(x=>x.symbol).filter(k=>dexKey.test(k))
  const prior=cached?JSON.parse(cached.data):{}
  if(cached&&now-cached.created<60000&&holdings.every(k=>prior[k]))return {quotes:prior,id:cached.id,created:cached.created}
  const pools=new Map(),quotes={}
@@ -230,7 +233,7 @@ async function trade(q,b,uid,rev,rate){
  }else{
  if(b.sellBy==='UZS'){
   if(!Number.isSafeInteger(b.amount)||b.amount<1||b.amount>1e11)return fail('Butun so‘m kiriting')
-  const available=(await q('SELECT available FROM holdings WHERE uid=? AND symbol=?',uid,symbol).first())?.available||0
+  const available=(await q('SELECT available FROM tw2_portfolio WHERE uid=? AND symbol=?',uid,symbol).first())?.available||0
   const max=Math.floor(available*price/scale)
   if(b.amount>max)return fail('Aktiv yetarli emas',409)
   qty=b.amount===max?available:Math.ceil(b.amount*scale/price)
@@ -248,8 +251,8 @@ async function trade(q,b,uid,rev,rate){
  WHERE uid=? AND uid NOT IN (SELECT uid FROM locked_users)
  AND balance-held+?>=0 AND balance+?<=1000000000000
  AND (SELECT rev FROM prefs WHERE id=1)=?
- AND (?='buy' OR COALESCE((SELECT available FROM holdings WHERE uid=? AND symbol=?),0)>=?)
- AND (?='sell' OR COALESCE((SELECT total FROM holdings WHERE uid=? AND symbol=?),0)+?<=9000000000000000)
+ AND (?='buy' OR COALESCE((SELECT available FROM tw2_portfolio WHERE uid=? AND symbol=?),0)>=?)
+ AND (?='sell' OR COALESCE((SELECT total FROM tw2_portfolio WHERE uid=? AND symbol=?),0)+?<=9000000000000000)
  AND NOT EXISTS(SELECT 1 FROM requests WHERE uid=? AND kind=? AND status='pending' AND CASE WHEN kind IN ('buy','sell') THEN json_extract(method,'$.symbol') END=?)`,
  nonce,side,method,delta,rate,String(amount),now,uid,delta,delta,rev,side,uid,symbol,qty,side,uid,symbol,qty,uid,side,symbol).run()
  return res.meta.changes?reply({ok:true}):fail('Balans yoki aktiv yetarli emas, yoxud so‘rov allaqachon tekshiruvda.',409)
@@ -260,7 +263,7 @@ function describe(rows){
 
  if(x.kind==='buy'||x.kind==='sell'){
  const t=JSON.parse(x.method)
- x.method=(t.name||t.symbol)+' · '+(t.name&&t.name!==t.symbol?t.symbol+' · ':'')+(t.qty/scale).toFixed(8)+' × $'+t.usd+' · '+t.source
+ x.method=(t.grant?'Admin · +':'')+(t.name||t.symbol)+' · '+(t.name&&t.name!==t.symbol?t.symbol+' · ':'')+(t.qty/scale).toFixed(8)+' × $'+t.usd+' · '+t.source
  x.trade=t
  }
  return x
@@ -273,6 +276,8 @@ async function readConfig(q,admin){
  const {data,rev}=await q('SELECT * FROM prefs WHERE id=1').first(),cfg=data?JSON.parse(data):structuredClone(basic);
  if(cfg.virtualCardsV8!==true)cfg.cards=[['HUMO','0014'],['VISA','0020']]
  delete cfg.recipient;cfg.trc=cfg.trc!==false||!cfg.networksSet;cfg.bep=cfg.bep!==false||!cfg.networksSet;
+ if(!cfg.nets)cfg.nets=[{name:'TRC20',enabled:cfg.trc,note:''},{name:'BEP20',enabled:cfg.bep,note:''}]
+ if(!admin)cfg.nets=cfg.nets.map(({name,enabled})=>({name,enabled}))
  if(!cfg.namedCardsV9)cfg.cards=cfg.cards.map(c=>c[0]==='HUMO'&&c[1]==='0014'?[c[0],c[1],'Virtual karta']:c)
  cfg.cards=cfg.cards.map(([t,n,h='',owner=''])=>[t,/^[0-9]{4}$/.test(n)?'00000000'+({HUMO:'0001',VISA:'0002',Uzcard:'0003',Mastercard:'0004'})[t]+n:n,h,owner]).filter(c=>/^0000[0-9]{12}$/.test(c[1]))
  if(!admin)cfg.cards=cfg.cards.map(([brand,number])=>[brand,number])
@@ -296,7 +301,7 @@ async function getNotice(q,id=1){
 }
 async function overviewData(q,cfg,rev){
   return {notice:await getNotice(q),withdrawNotice:await getNotice(q,2),cryptoNotice:await getNotice(q,3),cfg,rev,users:(await q('SELECT *,uid IN (SELECT uid FROM locked_users) AS blocked,(SELECT MAX(m.id) FROM messages m WHERE m.uid=accounts.uid AND m.author=\'client\' AND m.body IS NOT NULL) AS latest,(SELECT signed_in FROM login_activity WHERE uid=accounts.uid) AS signedIn,(SELECT seen FROM login_activity WHERE uid=accounts.uid) AS lastSeen FROM accounts ORDER BY uid DESC').all()).results,
-   items:describe((await q("SELECT "+fields+" FROM requests ORDER BY (status='pending') DESC,id DESC").all()).results)}
+   items:describe((await q("SELECT "+fields+" FROM tw2_activity ORDER BY (status='pending') DESC,created DESC,id DESC").all()).results)}
 }
 // Only translate stored, authorized content. Never accept a prompt from the reader.
 const targetNames=new Map(Object.entries({
@@ -403,7 +408,7 @@ export default {async fetch(req,env){
  const limit=url.pathname==='/api/config'?750000:4096
  if(Number(req.headers.get('content-length'))>limit)return fail();const raw=await req.text();if(raw.length>limit)return fail();
  const b=JSON.parse(raw),op=url.pathname.slice(5),now=Date.now(),q=(s,...a)=>a.length?env.DB.prepare(s).bind(...a):env.DB.prepare(s);
- const staff=['publishNotice','ownerChat','admin','config','overview','review','adjust','ownerChange','profile','ownerLogout'].includes(op);
+ const staff=['assetQuote','assetGrant','publishNotice','ownerChat','admin','config','overview','review','adjust','ownerChange','profile','ownerLogout'].includes(op);
 
  if(staff&&env.clientOnly)return fail('Ruxsat yo‘q',403)
  const key=staff?'__Host-tw2owner':env.clientOnly?'__Host-tw2app':'__Host-tw2';
@@ -471,6 +476,32 @@ export default {async fetch(req,env){
  return reply({ok:true})
  }
  const {cfg,rev}=await readConfig(q,admin)
+ if(op==='assetQuote'||op==='assetGrant'){
+  if(!admin)return fail('Faqat admin',403)
+  const {uid,symbol,nonce,amount}=b
+  if(!Number.isSafeInteger(uid)||typeof symbol!=='string'||!(symbols.includes(symbol)||symbol==='XAUUSD'||dexKey.test(symbol)))return fail()
+  const position=await q('SELECT total FROM tw2_portfolio WHERE uid=? AND symbol=? AND total>0',uid,symbol).first()
+  if(!position)return fail('Aktiv topilmadi',409)
+  if(op==='assetQuote'){
+   const snap=dexKey.test(symbol)?await dex(q,uid):await prices(q)
+   const x=snap.quotes[symbol]
+   if(!x||x.old||Date.now()-x.at>900000)return fail('Narx eskirgan. Bozorni yangilang.',409)
+   return reply({quote:snap.id,usd:x.p,rate:cfg.rate,rev,total:position.total})
+  }
+  if(!uuid(nonce)||!Number.isSafeInteger(amount)||amount<1||amount>1e11||typeof b.quote!=='string'||b.rev!==rev)return fail()
+  const snap=await q('SELECT * FROM market_snap WHERE id=?',b.quote).first()
+  const x=snap&&JSON.parse(snap.data)[symbol]
+  if(!x||x.old||snap.created<now-90000||x.at<now-900000)return fail('Narx eskirgan. Bozorni yangilang.',409)
+  const qty=Math.floor(amount*scale/(x.p*cfg.rate))
+  if(!Number.isSafeInteger(qty)||qty<1||qty>9e15)return fail('Summa yoki miqdorni tekshiring')
+  const method=JSON.stringify({symbol,name:x.name||symbol,qty,usd:x.p,source:x.source,at:x.at,grant:true})
+  const res=await q(`INSERT OR IGNORE INTO tw2_asset_grants(nonce,uid,symbol,qty,method,rate,amount,created)
+   SELECT ?,uid,symbol,?,?,?,?,? FROM tw2_portfolio
+   WHERE uid=? AND symbol=? AND total>0 AND total=? AND total+?<=9000000000000000
+   AND uid NOT IN (SELECT uid FROM locked_users) AND (SELECT rev FROM prefs WHERE id=1)=?`,
+   nonce,qty,method,cfg.rate,amount,now,uid,symbol,b.total,qty,rev).run()
+  return res.meta.changes?reply({ok:true,qty}):fail('Sahifani yangilang',409)
+ }
  if(op==='publishNotice'){
   if(!admin)return fail('Faqat admin',403)
   if(typeof b.text!=='string'||!Number.isSafeInteger(b.version))return fail()
@@ -485,7 +516,10 @@ export default {async fetch(req,env){
  if(op==='config'&&admin){
  const {cards,rate,support,trc,bep,plus,minus}=b.cfg;
  if(!Array.isArray(cards)||cards.length>8||!cards.every(c=>Array.isArray(c)&&(c.length===2||((c.length===3||c.length===4&&typeof c[3]==='string'&&c[3].length<=48)&&typeof c[2]==='string'&&c[2].length<=20000&&(c[2].match(/\S+/gu)||[]).length<=500))&&['HUMO','VISA','Uzcard','Mastercard'].includes(c[0])&&typeof c[1]==='string'&&/^0000[0-9]{12}$/.test(c[1]))||new Set(cards.map(c=>c[1])).size!==cards.length||!Number.isInteger(rate)||rate<1||rate>1e6||typeof support!=='string'||!(/^[a-zA-Z][a-zA-Z0-9_]{4,31}$/).test(support)||![trc,bep,plus,minus].every(x=>typeof x==='boolean'))return fail();
- const result=await q('UPDATE prefs SET data=?,rev=rev+1 WHERE id=1 AND rev=?',JSON.stringify({networksSet:true,namedCardsV9:true,virtualCardsV8:true,cards,rate,support,trc,bep,plus,minus}),b.rev).run();
+ const list=b.cfg.nets??cfg.nets
+ if(!Array.isArray(list)||list.length>32||!list.every(n=>n&&typeof n.name==='string'&&/^[A-Z][A-Z0-9 _-]{1,19}$/.test(n.name)&&n.name===n.name.trim()&&typeof n.enabled==='boolean'&&typeof n.note==='string'&&n.note.length<=20000&&(n.note.match(/\S+/gu)||[]).length<=500)||new Set(list.map(n=>n.name)).size!==list.length)return fail()
+ const nets=list.map(({name,enabled,note})=>({name,enabled:name==='TRC20'?trc:name==='BEP20'?bep:enabled,note}))
+ const result=await q('UPDATE prefs SET data=?,rev=rev+1 WHERE id=1 AND rev=?',JSON.stringify({nets,networksSet:true,namedCardsV9:true,virtualCardsV8:true,cards,rate,support,trc,bep,plus,minus}),b.rev).run();
  return result.meta.changes?reply({ok:true}):fail('Sahifani yangilang',409)
  }
 
@@ -530,7 +564,7 @@ export default {async fetch(req,env){
  if(op==='market'&&me){
  const market=await prices(q)
  const account=await q('SELECT * FROM accounts WHERE uid=?',me.uid).first()
- const positions=(await q('SELECT * FROM holdings WHERE uid=?',me.uid).all()).results
+ const positions=(await q('SELECT * FROM tw2_portfolio WHERE uid=?',me.uid).all()).results
  return reply({...market,positions,me:account,cfg,rev})
  }
  if(op==='trade'&&me)return await trade(q,b,me.uid,rev,cfg.rate)
@@ -539,7 +573,7 @@ export default {async fetch(req,env){
   const activity=await q('SELECT seen FROM login_activity WHERE uid=?',me.uid).first()
   if(!activity||activity.seen<now-60000)await q('INSERT INTO login_activity(uid,signed_in,seen) VALUES(?,0,?) ON CONFLICT(uid) DO UPDATE SET seen=MAX(seen,excluded.seen)',me.uid,now).run()
   const account=await q('SELECT * FROM accounts WHERE uid=?',me.uid).first();
-  const items=(await q('SELECT '+fields+' FROM requests WHERE uid=? ORDER BY id DESC',me.uid).all()).results;
+  const items=(await q('SELECT '+fields+' FROM tw2_activity WHERE uid=? ORDER BY created DESC,id DESC',me.uid).all()).results;
   return reply({me:account,latest:(await q("SELECT MAX(id) AS id FROM messages WHERE uid=? AND author='admin' AND body IS NOT NULL",me.uid).first())?.id||0,method:user.startsWith('phone-')?'Phone':user.startsWith('email-')?'Email':'ID',items:describe(items),cfg,rev})
  }
  if(op==='overview'&&admin){
@@ -571,8 +605,8 @@ export default {async fetch(req,env){
   if(!person)return fail('ID topilmadi');
   let method=(manual?'Admin · ':'')+person.display
   if(!manual){
-   if(['TRC20','BEP20'].includes(b.rail)){
-     if(kind!=='deposit'||!(b.rail==='TRC20'?cfg.trc:cfg.bep))return fail('Tarmoq o‘chirilgan',409)
+   if(typeof b.rail==='string'&&b.rail!=='card'&&b.rail!=='virtual'){
+     if(kind!=='deposit'||!cfg.nets.some(n=>n.enabled&&n.name===b.rail))return fail('Tarmoq o‘chirilgan',409)
      method='Virtual USDT · '+b.rail
     }
    else if(b.rail==='card'){

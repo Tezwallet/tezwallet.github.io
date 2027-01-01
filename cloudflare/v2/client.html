@@ -355,7 +355,7 @@ async function refresh(background=false){
  loadingState++
  try{next=await api('state')}finally{loadingState--}
  if(id!==epoch)return;
- const initial=!state.me,changed=!initial&&next.me&&state.items.some((v,i)=>v.trade&&v.status!==next.items[i]?.status);state=next;if(changed&&page==='market')loadMarket();
+ const initial=!state.me,changed=!initial&&next.me&&(state.items.length!==next.items.length||state.items.some((v,i)=>v.trade&&(v.status!==next.items[i]?.status||v.id!==next.items[i]?.id)));state=next;if(changed&&page==='market')loadMarket();
  if(!state.me){if($('thread').open)$('thread').close();$('modalBg').classList.add('hidden');++serial;marketData=dexData=null;page='home';for(const k of pages)$(k).classList[k==='home'?'remove':'add']('hidden');showAuth();return}
  if(initial){if(location.hash)history.replaceState(null,'',location.pathname);inUSD=false;stats.splice(0,3,50654,24487,1176);renderStats();showApp();loadPrices();nav();if(!document.hidden)requestGraph('BTC').catch(()=>{})}else renderApp()
 }
@@ -426,7 +426,7 @@ function portfolioRows(items){
  for(const t of fills){
   const {symbol,name,qty}=t.trade
   const row=positions.get(symbol)||{symbol,name,qty:0,cost:0,reserved:0,kind:'owned'}
-  if(t.kind==='buy'){row.cost+=Math.abs(t.delta);row.qty+=qty}
+  if(t.kind==='buy'){row.cost+=t.trade.grant?Number(t.amount):Math.abs(t.delta);row.qty+=qty}
   else if(row.qty){row.cost*=Math.max(0,row.qty-qty)/row.qty;row.qty=Math.max(0,row.qty-qty)}
   positions.set(symbol,row)
  }
@@ -465,9 +465,9 @@ $('lang').addEventListener('change',()=>queueMicrotask(paintPortfolio))
 function renderHistory(){
  const rows=state.items.filter(t=>filter==='all'||t.kind===filter||filter==='pending'&&t.status==='pending'||filter==='trade'&&t.trade||filter==='deposit'&&t.kind==='payment')
  $('history').innerHTML=rows.map(t=>{
- const title=({buy:'Sotib olish',sell:'Sotish',deposit:'Depozit',withdraw:'Yechish',payment:'Kirim'})[t.kind]
- const [status,color]=t.status==='pending'?['Tekshiruvda','wait']:t.status==='rejected'?['Rad etildi','reject']:[({buy:'Sotib olindi',sell:'Sotildi'})[t.kind]||'Tasdiqlandi','ok']
- return '<div class="tx"><div class="flex"><b>'+title+' <span data-raw>'+esc(t.trade?.name||t.trade?.symbol||'')+'</span></b><b>'+(t.delta>0?'+':'−')+displaySum(Math.abs(t.delta))+'</b></div><div class="small" data-method>'+esc(t.method)+'</div><div class="flex small"><span>'+new Date(t.created).toLocaleString('ru-RU')+'</span><strong class="'+color+'">'+status+'</strong></div></div>'
+ const title=t.trade?.grant?'Admin · +':({buy:'Sotib olish',sell:'Sotish',deposit:'Depozit',withdraw:'Yechish',payment:'Kirim'})[t.kind]
+ const [status,color]=t.trade?.grant?['Tasdiqlandi','ok']:t.status==='pending'?['Tekshiruvda','wait']:t.status==='rejected'?['Rad etildi','reject']:[({buy:'Sotib olindi',sell:'Sotildi'})[t.kind]||'Tasdiqlandi','ok']
+ return '<div class="tx"><div class="flex"><b>'+title+' <span data-raw>'+esc(t.trade?.name||t.trade?.symbol||'')+'</span></b><b>'+ (t.trade?.grant?displaySum(Number(t.amount)):(t.delta>0?'+':'−')+displaySum(Math.abs(t.delta)))+'</b></div><div class="small" data-method>'+esc(t.method)+'</div><div class="flex small"><span>'+new Date(t.created).toLocaleString('ru-RU')+'</span><strong class="'+color+'">'+status+'</strong></div></div>'
  }).join('')||'<div class="empty">'+tr('noTx')+'</div>'
 }
 $('filters').onclick=e=>{if(!e.target.dataset.filter)return;filter=e.target.dataset.filter;for(const b of $('filters').children)b.classList.toggle('active',b===e.target);renderHistory()}
@@ -795,10 +795,10 @@ function openModal(type){
   function showCrypto(){
    selectNotice('crypto')
    $('payCrypto').classList.add('active');$('payCard').classList.remove('active');
-   const nets=['TRC20','BEP20'].filter(n=>state.cfg[n==='TRC20'?'trc':'bep'])
+   const nets=state.cfg.nets?.filter(n=>n.enabled).map(n=>n.name)??['TRC20','BEP20'].filter(n=>state.cfg[n==='TRC20'?'trc':'bep'])
    if(!nets.length){details.innerHTML='<div class="notice">Kripto usullari o‘chirilgan</div>';return}
    details.innerHTML=`
-    <label class="field">Virtual USDT tarmog‘i · Simulyatsiya</label><select id="net" class="input">${nets.map(n=>'<option>'+n+'</option>').join('')}</select>
+    <label class="field">Virtual USDT tarmog‘i · Simulyatsiya</label><select id="net" class="input">${nets.map(n=>'<option>'+esc(n)+'</option>').join('')}</select>
     <label class="field">To‘lov valyutasi</label><select class="input" id="reqCurrency"><option value="USD">USD ($)</option><option value="UZS">So‘m (UZS)</option></select>
     <label class="field">Summa</label><input class="input" id="reqAmount" type="number" min="1" step="any" placeholder="100">
     <div class="notice" id="reqConversion">${'1 USD = '+getRate().toLocaleString('en-US')} UZS · summa ekvivalenti shu yerda chiqadi.</div>
@@ -806,7 +806,7 @@ function openModal(type){
    bindCurrencyConversion();$('paidBtn').onclick=()=>send('deposit',rev,{rail:$('net').value},$('paidBtn'));
   }
 
-  $('payCard').onclick=showCard;$('payCrypto').onclick=showCrypto; if(!state.cfg.cards.length&&(state.cfg.trc||state.cfg.bep))showCrypto();else showCard();return;
+  $('payCard').onclick=showCard;$('payCrypto').onclick=showCrypto; if(!state.cfg.cards.length&&(state.cfg.nets?.some(n=>n.enabled)||state.cfg.trc||state.cfg.bep))showCrypto();else showCard();return;
  }
  $('modalBody').innerHTML=`<div class="notice" hidden><strong style="color:#ffdc81">Admin xabari</strong><div id="withdrawNotice" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:9em;overflow:auto;margin-top:5px"></div></div><p class="muted">Virtual yechish summasini tanlang.</p><label class="field">Yechish valyutasi</label><select class="input" id="reqCurrency"><option value="USD">USD ($)</option><option value="UZS">So‘m (UZS)</option></select><label class="field">Yechiladigan summa</label><input class="input" id="reqAmount" type="number" min="1" step="any" placeholder="100"><div class="notice" id="reqConversion">1 USD = '+getRate().toLocaleString('en-US')+' UZS</div><label class="field">Virtual karta</label><select id="brand" class="input"><option>HUMO</option><option>VISA</option><option>Uzcard</option><option>Mastercard</option></select><input class="input" id="reqNote" inputmode="numeric" maxlength="4" placeholder="Oxirgi 4 raqam"><button class="btn full" id="sendRequest">Yechish so‘rovini yuborish</button>${contact}`;
  watchNotice($('withdrawNotice'),'withdraw')

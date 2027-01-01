@@ -773,6 +773,52 @@ console.log('PASS free-form message through both controllers, isolated DB and si
  assert.match(second,/BTC.*Tekshiruvda.*12345/)
  assert.doesNotMatch(second,/XAUUSD|ETH/)
  assert.equal(accountAssets(map.get(3)),'')
- assert.ok(html.includes('accountAssets(grouped.get(x.uid))'))
+ assert.ok(html.includes('accountAssets(grouped.get(x.uid),x)'))
  console.log('PASS admin holdings and pending trades grouped by account without cross-user mixing')
+}
+{
+ const adminCall=async(op,data={})=>(await callRoute(op,data,O.ticket,true)).data
+ const fromApp=async(op,data={})=>{
+  const r=await remote('api/'+op,data,tokenUser),j=await r.json()
+  assert.equal(r.status,200,op+JSON.stringify(j).slice(0,90))
+  return j
+ }
+ const uid=proof.me.uid
+ let {cfg,rev}=await adminCall('overview')
+ const extra={name:'ERC20',note:'memo '.repeat(500),enabled:true}
+ await adminCall('config',{rev,cfg:{...cfg,nets:[...cfg.nets,extra]}})
+ const view=await fromApp('state')
+ assert.deepEqual(view.cfg.nets.at(-1),{name:'ERC20',enabled:true})
+ await fromApp('send',{...dep,rev:view.rev,rail:'ERC20',nonce:crypto.randomUUID()})
+ const pending=(await adminCall('overview')).items.find(x=>x.uid===uid&&x.method.includes('ERC20'))
+ assert.ok(pending)
+ await adminCall('review',{id:pending.id,uid,status:'rejected'})
+ await adminCall('config',{rev:view.rev,cfg:{...cfg,nets:[...cfg.nets,{...extra,name:'SOLANA',enabled:false}]}})
+ const edited=await fromApp('state')
+ assert.equal(edited.cfg.nets.at(-1).name,'SOLANA')
+ assert.equal((await remote('api/send',{...dep,rev:edited.rev,rail:'SOLANA',nonce:crypto.randomUUID()},tokenUser)).status,409)
+ await adminCall('config',{rev:edited.rev,cfg})
+ assert.equal((await fromApp('state')).cfg.nets.length,cfg.nets.length)
+ console.log('PASS private 500-word note, virtual network add, edit, disable, request, remove')
+ const symbol='XAUUSD'
+ const st=await fromApp('state'),market=await fromApp('market')
+ await fromApp('trade',{symbol,side:'buy',quote:market.id,amount:50000,rev:st.rev,nonce:crypto.randomUUID()})
+ const entry=(await adminCall('overview')).items.find(x=>x.uid===uid&&x.trade?.symbol===symbol&&x.status==='pending')
+ await adminCall('review',{id:entry.id,uid,status:'approved'})
+ const before=await fromApp('state')
+ const price=await adminCall('assetQuote',{symbol,uid})
+ const payload={...price,uid,symbol,amount:2500000,nonce:crypto.randomUUID()}
+ assert.equal((await remote('api/assetGrant',payload,tokenUser)).status,404)
+ const added=await adminCall('assetGrant',payload)
+ assert.equal(added.qty,Math.floor(payload.amount*1e8/(price.usd*price.rate)))
+ const after=await fromApp('state')
+ assert.equal(after.me.balance,before.me.balance)
+ assert.equal(after.items.filter(x=>x.trade?.grant).length,1)
+ assert.equal((await sendRoute('api/assetGrant',{cookie:O.ticket,...ident},payload)).status,409)
+ assert.equal((await callRoute('state',{},B.ticket)).data.items.filter(x=>x.trade?.grant).length,0)
+ const latest=await fromApp('market')
+ assert.equal(latest.positions.find(x=>x.symbol===symbol).available,price.total+added.qty)
+ await fromApp('trade',{symbol,side:'sell',quote:latest.id,units:added.qty,rev:after.rev,nonce:crypto.randomUUID()})
+ assert.equal((await fromApp('market')).positions.find(x=>x.symbol===symbol).available,price.total)
+ console.log('PASS admin XAUUSD grant at server rate, balance preserved, duplicate, sale, isolation')
 }
