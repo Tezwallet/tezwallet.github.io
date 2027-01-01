@@ -150,7 +150,17 @@ window.addEventListener('beforeinstallprompt',e=>{
 #authView>.installApp{display:flex;align-items:center;justify-content:center;width:100%;margin:0 auto 18px;padding:13px 10px;border:1px solid #876c32;background:#2a2418;border-radius:14px;font-size:16px;cursor:pointer}
 #authView>.installApp[hidden]{display:none}
 .installHelp{margin:0 0 14px;padding:12px 14px;line-height:1.6;text-align:left;font-size:14px;background:#10151e;border-radius:12px;color:#e3e5ec;overflow-wrap:anywhere}
-@media(display-mode:standalone){#authView>.installApp,.installApp{display:none}}</style></head>
+@media(display-mode:standalone){#authView>.installApp,.installApp{display:none}}</style><style>
+#miniGraph{box-sizing:border-box;height:112px;overflow:hidden;border:1px solid #ffffff17;border-radius:14px;background:#10131b;padding:8px 10px;margin:4px 0 10px;font-variant-numeric:tabular-nums}
+#miniGraph svg{display:block}
+.graphLegend,.graphEmpty{display:flex;align-items:center;justify-content:space-between;color:#bfc7d3;font-size:clamp(9px,2.7vw,11px);gap:4px;line-height:17px}
+.graphLegend span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.graphEmpty{height:72px;justify-content:center;font-size:13px}
+.modal:has(#miniGraph){padding:14px 17px}
+.modal:has(#miniGraph) :is(h2,.tabs,#details,.field){margin-top:5px;margin-bottom:6px}
+.modal:has(#miniGraph) .input{padding:10px 12px}
+.modal:has(#miniGraph) .btn:disabled{opacity:.55}
+</style></head>
 <body><main class="wrap">
 <header class="top"><div class="brand"><div class="logo">T</div><div>TezWallet <span class="tag">VIRTUAL WALLET · V2</span></div></div><select class="lang" id="lang"><option value="uz">O‘zbekcha</option><option value="ru">Русский</option><option value="en">English</option><option value="kk">Қазақша</option><option value="tg">Тоҷикӣ</option><option value="ky">Кыргызча</option></select></header>
 
@@ -463,15 +473,96 @@ $('rising').onclick=$('fullDex').onclick=e=>{onlyRising=e.target.id==='rising';$
 $('market').onclick=e=>{const b=e.target.closest('[data-asset],[data-owned]');if(b)order(b.dataset.owned?'sell':'buy',b.dataset.asset||b.dataset.owned)}
 $('buy').onclick=()=>order('buy')
 $('sell').onclick=()=>order('sell')
+const graphTime=at=>new Date(at).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})
+function graphLine(points){
+ const vals=points.map(x=>x[1]),low=Math.min(...vals),high=Math.max(...vals)
+ const first=points[0][0],span=points.at(-1)[0]-first
+ const peak=high-low
+ const coords=points.map(([t,p])=>[3+310*(t-first)/span,peak?57-52*(p-low)/peak:31].map(n=>n.toFixed(2)))
+ return {path:'M'+coords.map(pair=>pair.join(',')).join(' L'),y:coords.at(-1)[1],pct:100*(vals.at(-1)/vals[0]-1),high,low}
+}
+function paintGraph(node,history,quote,waiting){
+ const samples=new Map(history.points)
+ if(quote.at>=(history.points.at(-1)?.[0]||0))samples.set(quote.at,quote.p)
+ const points=[...samples].filter(([t,p])=>Number.isFinite(t)&&Number.isFinite(p)&&p>0).sort((a,b)=>a[0]-b[0])
+ const last=points.at(-1)
+ const caption=document.createElement('div')
+ caption.className='graphLegend'
+ const provider=document.createElement('span')
+ provider.textContent=[...new Set([history.source,quote.source].filter(Boolean))].join(" · ")||"USD"
+ const tag=document.createElement('span')
+ tag.textContent=last?graphTime(last[0]):'USD'
+ caption.append(provider,tag)
+ node.replaceChildren(caption)
+ if(points.length<2){
+  const hint=document.createElement('div')
+  hint.className='graphEmpty'
+  hint.textContent=waiting?'Yuklanmoqda…':'Narx tarixi hozircha yetarli emas'
+  node.append(hint)
+  return
+ }
+ const {path,y,pct,high,low}=graphLine(points)
+ const color=pct<0?'#ff938e':pct>0?'#78e4c4':'#ffda79'
+ const diff=document.createElement('b')
+ diff.style.color=color
+ diff.textContent=(pct>0?'+':'')+pct.toFixed(2)+'%'
+ caption.insertBefore(diff,tag)
+ const drawing=document.createElement('div')
+ drawing.innerHTML='<svg width="100%" height="60" viewBox="0 0 316 62" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="twArea" x1="0" x2="0" y1="0" y2="1"><stop stop-color="'+color+'" stop-opacity=".3"/><stop offset="1" stop-color="'+color+'" stop-opacity="0"/></linearGradient></defs><path d="M3 6H313 M3 31H313 M3 57H313" stroke="#ffffff22" stroke-dasharray="3 5"/><path d="'+path+' L313 62 H3 Z" fill="url(#twArea)"/><path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="1.8" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><circle cx="313" cy="'+y+'" r="2.7" fill="'+color+'"/></svg>'
+ const foot=document.createElement('div')
+ foot.className='graphLegend'
+ const start=document.createElement('span'),range=document.createElement('span')
+ start.textContent=graphTime(points[0][0])
+ range.textContent='↓ '+usd(low)+'  ↑ '+usd(high)
+ foot.append(start,range)
+ node.append(drawing,foot)
+}
+let chartSeq=0,chartTimer
+function followChart(pick,q,ids,recalc){
+ const node=$('miniGraph'),symbol=pick.value,seq=++chartSeq
+ clearTimeout(chartTimer)
+ const valid=()=>seq===chartSeq&&node.isConnected&&state.me&&!$('modalBg').classList.contains('hidden')&&pick.value===symbol
+ let history={points:[],source:''}
+ paintGraph(node,history,q[symbol],true)
+ async function update(initial){
+  if(!valid())return
+  if(document.hidden){chartTimer=setTimeout(()=>update(initial),5000);return}
+  try{
+   if(!initial){
+    const dex=symbol.startsWith('dex:')
+    const snap=await api(dex?'dex':'market')
+    if(!valid())return
+    if(snap.quotes?.[symbol]){
+     q[symbol]=snap.quotes[symbol]
+     ids[symbol]=snap.id
+     recalc()
+    }else{
+     q[symbol]={...q[symbol],old:true}
+     recalc()
+    }
+   }
+   const result=await api('market',{chart:true,symbol})
+   if(valid()&&result.points?.length)history=result
+  }catch{}finally{
+   if(valid()){
+    if(!fresh(q[symbol]))recalc()
+    paintGraph(node,history,q[symbol],false)
+    chartTimer=setTimeout(()=>update(false),30000)
+   }
+  }
+ }
+ update(!!fresh(q[symbol])&&Date.now()-q[symbol].at<60000)
+}
+
 function order(side,key){
  const buy=side==='buy',q=quotes(),msg=$('orderStatus')
- if(buy&&free()<=0){msg.textContent='Hisob mavjud emas';alert(msg.textContent);return}
- const keys=Object.keys(q).filter(k=>fresh(q[k])&&(buy||held(k)>0))
+ const keys=Object.keys(q).filter(k=>buy||held(k)>0)
  if(!keys.length||key&&!keys.includes(key)){msg.textContent=buy?'Narxlar mavjud emas. Bozorni yangilang.':'Sotish uchun aktiv yoki yangi narx yo‘q.';alert(msg.textContent);return}
- const ids=[marketData?.id,dexData?.id],rev=state.rev,rate=getRate(),max=free()
+ const ids=Object.fromEntries(keys.map(k=>[k,k.startsWith('dex:')?dexData?.id:marketData?.id])),rev=state.rev,rate=getRate(),max=free()
  $('modalTitle').textContent=buy?'Sotib olish':'Sotish'
- $('modalBody').innerHTML='<div class="tabs"><button id="toBuy" class="tab '+(buy?'active':'')+'">Sotib olish</button><button id="toSell" class="tab '+(!buy?'active':'')+'">Sotish</button></div><label class="field">Aktiv</label><select class="input" id="asset">'+keys.map(k=>'<option value="'+esc(k)+'" '+(k===key?'selected':'')+'>'+esc(q[k].name?q[k].name+' · '+q[k].net+' · '+q[k].addr.slice(-5):k)+'</option>').join('')+'</select><p class="small" style="overflow-wrap:anywhere" id="details"></p>'+(buy?'':'<div class="tabs"><button class="tab active" id="byUnits">Miqdor</button><button class="tab" id="bySum">So‘m</button></div>')+'<div class="flex"><label id="sizeLabel" class="field">'+(buy?'Summa (UZS)':'Miqdor')+'</label><button class="link" id="max">Hammasi</button></div><input id="size" type="number" class="input" inputmode="decimal" min="0" placeholder="0"><div class="notice" id="estimate"></div><p class="small">Virtual savdo. So‘rov narxi admin tasdiqlaguncha saqlanadi.</p><button class="btn full" id="place">So‘rov yuborish</button><p class="wait" id="error"></p>'
+ $('modalBody').innerHTML='<div class="tabs"><button id="toBuy" class="tab '+(buy?'active':'')+'">Sotib olish</button><button id="toSell" class="tab '+(!buy?'active':'')+'">Sotish</button></div><label class="field">Aktiv</label><select class="input" id="asset">'+keys.map(k=>'<option value="'+esc(k)+'" '+(k===key?'selected':'')+'>'+esc(q[k].name?q[k].name+' · '+q[k].net+' · '+q[k].addr.slice(-5):k)+'</option>').join('')+'</select><p class="small" style="overflow-wrap:anywhere" id="details"></p><div id="miniGraph" role="img" aria-label="Narx grafigi"></div>'+(buy?'':'<div class="tabs"><button class="tab active" id="byUnits">Miqdor</button><button class="tab" id="bySum">So‘m</button></div>')+'<div class="flex"><label id="sizeLabel" class="field">'+(buy?'Summa (UZS)':'Miqdor')+'</label><button class="link" id="max">Hammasi</button></div><input id="size" type="number" class="input" inputmode="decimal" min="0" placeholder="0"><div class="notice" id="estimate"></div><p class="small">Virtual savdo. So‘rov narxi admin tasdiqlaguncha saqlanadi.</p><button class="btn full" id="place">So‘rov yuborish</button><p class="wait" id="error"></p>'
  $('modalBg').classList.remove('hidden')
+ let placing=false
  const pick=$('asset'),input=$('size'),button=$('place'),err=$('error')
  $('toBuy').onclick=()=>order('buy',pick.value);$('toSell').onclick=()=>order('sell',held(pick.value)?pick.value:undefined)
  let sum=false
@@ -486,25 +577,29 @@ function order(side,key){
  if(!buy){$('byUnits').onclick=()=>toggle(false);$('bySum').onclick=()=>toggle(true)}
  function calc(){
  const k=pick.value,x=q[k],n=Number(input.value),price=x.p*rate
- $('details').textContent=(x.addr?x.addr+' · ':'')+usd(x.p)+' · Mavjud '+(buy?uzs(max):units(held(k)))
+ $('details').textContent=(!fresh(x)?'Eskirgan · ':'')+(x.addr?x.addr+' · ':'')+usd(x.p)+' · Mavjud '+(buy?uzs(max):units(held(k)))
  $('estimate').textContent=buy?'≈ '+units(Math.floor(n*1e8/price))+' '+(x.name||k):'≈ '+uzs(Math.floor(n*price))
  if(sum){
    const maxSum=Math.floor(held(k)*price/1e8)
    const qty=n===maxSum?held(k):Math.ceil(n*1e8/price)
    $('estimate').textContent='≈ '+units(qty)+' '+(x.name||k)+' · '+uzs(Math.floor(qty*price/1e8))+' · Maksimum '+uzs(maxSum)
   }
-  err.textContent=''
+  button.disabled=placing||!fresh(x)||buy&&max<=0
+  err.textContent=!fresh(x)?'Narx eskirgan. Bozorni yangilang.':buy&&max<=0?'Hisob mavjud emas':''
  }
- pick.onchange=()=>{input.value='';calc()};input.oninput=calc;$('max').onclick=()=>{input.value=buy?max:sum?Math.floor(held(pick.value)*(q[pick.value].p*rate)/1e8):units(held(pick.value));calc()};calc()
+ pick.onchange=()=>{input.value='';calc();followChart(pick,q,ids,calc)};input.oninput=calc;$('max').onclick=()=>{input.value=buy?max:sum?Math.floor(held(pick.value)*(q[pick.value].p*rate)/1e8):units(held(pick.value));calc()};calc()
+ followChart(pick,q,ids,calc)
+ $('modalBody').parentElement.scrollTop=0
  button.onclick=async()=>{
  const symbol=pick.value,n=Number(input.value),u=Math.round(n*1e8)
  if(!(n>0)||(buy||sum)&&!Number.isInteger(n)||!buy&&!/^\d+(\.\d{1,8})?$/.test(input.value))return err.textContent='Miqdorni tekshiring'
  if(buy&&n>free())return err.textContent='Hisob mavjud emas'
  if(!buy&&(sum?n>Math.floor(held(symbol)*(q[symbol].p*rate)/1e8):u>held(symbol)))return err.textContent='Aktiv yetarli emas'
- button.disabled=true
- try{await api('trade',{side,symbol,rev,quote:ids[Number(symbol.startsWith('dex:'))],nonce:crypto.randomUUID(),amount:n,units:u,sellBy:sum?"UZS":"units"})
+ if(placing||!fresh(q[symbol]))return
+ placing=true;button.disabled=true
+ try{await api('trade',{side,symbol,rev,quote:ids[symbol],nonce:crypto.randomUUID(),amount:n,units:u,sellBy:sum?"UZS":"units"})
  $('modalBg').classList.add('hidden');msg.textContent='Tekshiruvda';await refresh();if(page==='market')await loadMarket()
- }catch(e){err.textContent=e.message}finally{button.disabled=false}
+ }catch(e){err.textContent=e.message}finally{placing=false;button.disabled=!fresh(q[pick.value])||buy&&max<=0}
  }
 }
 setInterval(()=>{if(state.me&&['market','home'].includes(page)&&!document.hidden&&$('modalBg').classList.contains('hidden'))loadMarket()},30000)

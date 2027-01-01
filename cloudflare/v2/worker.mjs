@@ -7,6 +7,7 @@ let prepared;
 async function setup(db){
  if(!db)throw Error('DB binding');
  if(!prepared)prepared=(async()=>{for(const sql of [
+ "CREATE TABLE IF NOT EXISTS tw2_graph(symbol TEXT PRIMARY KEY,checked INTEGER NOT NULL,payload TEXT NOT NULL)",
  "CREATE TABLE IF NOT EXISTS tw2_mt(scope TEXT,ref INTEGER,rev INTEGER,target TEXT,result TEXT,stamp INTEGER,PRIMARY KEY(scope,ref,rev,target))",
  "CREATE TABLE IF NOT EXISTS tw2_mt_usage(day INTEGER PRIMARY KEY,n INTEGER)",
  "CREATE TABLE IF NOT EXISTS tw2_crypto_notice(id INTEGER PRIMARY KEY, body TEXT NOT NULL, version INTEGER NOT NULL)","INSERT OR IGNORE INTO tw2_crypto_notice VALUES(1,'',0)","INSERT OR IGNORE INTO tw2_crypto_notice VALUES(2,'',0)","INSERT OR IGNORE INTO tw2_crypto_notice(id,body,version) SELECT 3,body,0 FROM tw2_crypto_notice WHERE id=1","CREATE TABLE IF NOT EXISTS login_activity(uid INTEGER PRIMARY KEY, signed_in INTEGER NOT NULL, seen INTEGER NOT NULL)","CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT,uid INTEGER NOT NULL,author TEXT NOT NULL,body TEXT,created INTEGER NOT NULL,edited INTEGER)","CREATE INDEX IF NOT EXISTS messages_uid ON messages(uid,id)","CREATE TABLE IF NOT EXISTS owner_key (id INTEGER PRIMARY KEY,hash TEXT NOT NULL,salt TEXT NOT NULL)","CREATE TABLE IF NOT EXISTS member_cards(uid INTEGER PRIMARY KEY,brand TEXT,last4 TEXT)","CREATE TABLE IF NOT EXISTS locked_users(uid INTEGER PRIMARY KEY)","CREATE TABLE IF NOT EXISTS profiles(uid INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE NOT NULL,display TEXT NOT NULL,hash TEXT NOT NULL,salt TEXT NOT NULL)", "CREATE TABLE IF NOT EXISTS tickets(id TEXT PRIMARY KEY,name TEXT,expires INTEGER)", "CREATE TABLE IF NOT EXISTS prefs(id INTEGER PRIMARY KEY,data TEXT,rev INTEGER)", "INSERT OR IGNORE INTO prefs VALUES(1,NULL,0)", "CREATE TABLE IF NOT EXISTS attempts(ip TEXT PRIMARY KEY,n INTEGER)", "CREATE TABLE IF NOT EXISTS requests(\n id INTEGER PRIMARY KEY AUTOINCREMENT,nonce TEXT UNIQUE NOT NULL,uid INTEGER NOT NULL REFERENCES profiles(uid),\n kind TEXT NOT NULL,method TEXT NOT NULL,delta INTEGER NOT NULL CHECK(delta<>0),\n rate INTEGER NOT NULL,unit TEXT NOT NULL,amount TEXT NOT NULL,\n status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected')),\n created INTEGER NOT NULL,finished INTEGER,note TEXT NOT NULL DEFAULT '')", "CREATE INDEX IF NOT EXISTS by_uid ON requests(uid,id)", "CREATE VIEW IF NOT EXISTS accounts AS SELECT p.uid,p.display,\n COALESCE(SUM(CASE WHEN r.status='approved' THEN r.delta ELSE 0 END),0) AS balance,\n COALESCE(SUM(CASE WHEN r.status='pending' AND r.delta<0 THEN -r.delta ELSE 0 END),0) AS held\n FROM profiles p LEFT JOIN requests r ON p.uid=r.uid GROUP BY p.uid","CREATE TABLE IF NOT EXISTS applied_changes(name TEXT PRIMARY KEY)", "CREATE TABLE IF NOT EXISTS market_snap(id TEXT PRIMARY KEY,created INTEGER,data TEXT)", "CREATE VIEW IF NOT EXISTS holdings AS SELECT uid,json_extract(method,'$.symbol') symbol,\n SUM(CASE WHEN status='approved' THEN (CASE WHEN kind='buy' THEN 1 ELSE -1 END)*json_extract(method,'$.qty') ELSE 0 END) total,\n SUM(CASE WHEN kind='buy' AND status='approved' THEN json_extract(method,'$.qty') WHEN kind='sell' AND status IN ('pending','approved') THEN -json_extract(method,'$.qty') ELSE 0 END) available\n FROM requests WHERE kind IN ('buy','sell') GROUP BY uid,json_extract(method,'$.symbol')"])await db.prepare(sql).run()})().catch(e=>{prepared=null;throw e});
@@ -45,9 +46,15 @@ async function collect(){
  for(const sym of symbols)if(!out[sym])put(sym,1/Number(v.data.rates[sym]),'Coinbase')
  }
  })(),(async()=>{
- const v=await feed('https://api.gold-api.com/price/XAU')
- if(v.symbol&&v.symbol!=='XAU')return
- put('XAUUSD',v.price,'Gold API',Date.parse(v.updatedAt))
+ try{
+  const v=await feed('https://api.gold-api.com/price/XAU')
+  if(!v.symbol||v.symbol==='XAU')put('XAUUSD',v.price,'Gold API',Date.parse(v.updatedAt))
+ }catch{}
+ if(!out.XAUUSD){
+  const data=await chartHistory('XAUUSD',Date.now())
+  const last=data.points.at(-1)
+  if(last)put('XAUUSD',last[1],data.source,last[0])
+ }
  })()])
  return out
 }
@@ -126,6 +133,65 @@ async function prices(q){
  await q('DELETE FROM market_snap WHERE created<? AND id<>?',created-300000,id).run()
  return {id,created,quotes}
 }
+// Chart history is display-only. Orders always use the server's quote snapshot.
+function seriesOf(rows,now){
+ const unique=new Map()
+ for(const [time,close] of rows){
+  const t=Number(time),p=Number(close)
+  if(Number.isFinite(t)&&t>now-96*3600000&&t<=now+60000&&Number.isFinite(p)&&p>0&&p<1e11)unique.set(t,p)
+ }
+ const ordered=[...unique].sort((a,b)=>a[0]-b[0])
+ const end=ordered.at(-1)?.[0]||now
+ return ordered.filter(([at])=>at>=end-86400000).slice(-300)
+}
+async function chartHistory(symbol,now){
+ if(symbol==='XAUUSD'){
+  const data=await feed('https://xaus.com/api/v1/intraday?symbol=xau&hours=96')
+  return {source:'XAUS.com',points:seriesOf(data.points.map(x=>[x.t*1000,x.p]),now)}
+ }
+ if(dexKey.test(symbol)){
+  const [,net,pool]=symbol.split(':')
+  const data=await feed(gt+'/networks/'+net+'/pools/'+pool+'/ohlcv/minute?aggregate=15&limit=96&currency=usd&token=base')
+  return {source:'GeckoTerminal',points:seriesOf(data.data.attributes.ohlcv_list.map(x=>[1000*x[0],x[4]]),now)}
+ }
+ try{
+  const pair=({BTC:'XBT',DOGE:'XDG'})[symbol]||symbol
+  const raw=await feed('https://api.kraken.com/0/public/OHLC?interval=15&pair='+pair+'USD&since='+Math.floor((now-86400000)/1000))
+  const rows=Object.values(raw.result).find(Array.isArray)
+  const points=seriesOf(rows.map(x=>[1000*x[0],x[4]]),now)
+  if(points.length>1)return {source:'Kraken',points}
+ }catch{}
+ const data=await feed('https://api.exchange.coinbase.com/products/'+symbol+'-USD/candles?granularity=900')
+ return {source:'Coinbase',points:seriesOf(data.map(x=>[1000*x[0],x[4]]),now)}
+}
+async function chart(q,symbol){
+ if(typeof symbol!=='string'||!(symbols.includes(symbol)||symbol==='XAUUSD'||dexKey.test(symbol)))return fail()
+ const now=Date.now(),isDex=dexKey.test(symbol)
+ const latest=await q("SELECT data FROM market_snap WHERE id "+(isDex?'LIKE':'NOT LIKE')+" 'dex-%' ORDER BY created DESC LIMIT 1").first()
+ const sample=latest&&JSON.parse(latest.data)[symbol]
+ if(isDex&&!sample)return fail('Narx eskirgan. Bozorni yangilang.',409)
+ const cached=await q('SELECT * FROM tw2_graph WHERE symbol=?',symbol).first()
+ let data=cached?JSON.parse(cached.payload):{points:[],source:''}
+ const due=!cached||now-cached.checked>(data.points.length>1?300000:60000)
+ if(due){
+  try{
+   const history=await chartHistory(symbol,now)
+   if(history.points.length>1)data=history
+  }catch{}
+ }
+ const recent=sample&&!sample.old&&sample.at>now-900000
+ if(recent&&(!data.points.length||sample.at>data.points.at(-1)[0])){
+  if(!data.source)data.source=sample.source
+  data.points.push([sample.at,sample.p])
+ }
+ data.points=seriesOf(data.points,now)
+ if(due||recent&&data.points.length<10){
+  await q("INSERT INTO tw2_graph(symbol,checked,payload) VALUES(?,?,?) ON CONFLICT(symbol) DO UPDATE SET checked=excluded.checked,payload=excluded.payload WHERE excluded.checked>=checked",symbol,due?now:cached.checked,JSON.stringify(data)).run()
+  if(due)await q("DELETE FROM tw2_graph WHERE checked<?",now-4*86400000).run()
+ }
+ return reply(data)
+}
+
 async function trade(q,b,uid,rev,rate){
  const {side,symbol,nonce}=b
  if(!['buy','sell'].includes(side)||(![...symbols,'XAUUSD'].includes(symbol)&&!(typeof symbol==='string'&&dexKey.test(symbol)))||!/^[-a-f0-9]{36}$/.test(nonce)||typeof b.quote!=='string')return fail()
@@ -436,6 +502,7 @@ export default {async fetch(req,env){
   return reply({rows:rows.reverse()})
  }
  if(op==='dex'&&me)return reply(await dex(q,me.uid))
+ if(op==='market'&&me&&b.chart===true)return await chart(q,b.symbol)
  if(op==='market'&&me){
  const market=await prices(q)
  const account=await q('SELECT * FROM accounts WHERE uid=?',me.uid).first()

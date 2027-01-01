@@ -635,3 +635,50 @@ console.log('PASS free-form message through both controllers, isolated DB and si
  assert.equal(attempts,1)
  console.log('PASS slow network timeout releases request without duplicating submissions')
 }
+{
+ const saved=globalThis.fetch
+ const at=Math.floor(Date.now()/1000)-3600
+ const candles=[[at+900,1,2,3,43],[at,1,2,3,42],[at,0,0,0,42],[at+450,1,2,3,-1]]
+ let calls=0
+ globalThis.fetch=async url=>{
+  calls++
+  if(url.includes('OHLC'))return Response.json({result:{XXBTZUSD:candles,last:at}})
+  if(url.includes('xaus.com'))return Response.json({points:[{t:at,p:3801},{t:at+300,p:3802}]})
+  if(url.includes('ohlcv'))return Response.json({data:{attributes:{ohlcv_list:candles}}})
+  return saved(url)
+ }
+ const history=async symbol=>(await remote('api/market',{chart:true,symbol},tokenUser)).json()
+ await remote('api/market',{},tokenUser)
+ await remote('api/dex',{},tokenUser)
+ const btcGraph=await history('BTC'),before=calls
+ assert.deepEqual(btcGraph.points.slice(0,2),[[at*1000,42],[(at+900)*1000,43]])
+ assert.equal(btcGraph.source,'Kraken')
+ await history('BTC')
+ assert.equal(calls,before)
+ assert.equal((await history('XAUUSD')).points[0][1],3801)
+ assert.equal((await history(coin)).source,'GeckoTerminal')
+ assert.equal((await remote('api/market',{chart:true,symbol:'../anything'},tokenUser)).status,400)
+ assert.notEqual((await remote('api/market',{chart:true,symbol:'BTC'})).status,200)
+ globalThis.fetch=async()=>{throw Error('offline')}
+ const noFeed=await history('ETH')
+ assert.ok(noFeed.points.length<=1)
+ globalThis.fetch=saved
+ console.log('PASS authenticated chart route, crypto, gold, DEX, invalid prices, cache and unavailable feed')
+ const chartScripts=guestView.slice(guestView.indexOf('function graphLine'),guestView.indexOf('function order(side,key)'))
+ const element=()=>({style:{},isConnected:true,children:[],append(...v){this.children.push(...v)},replaceChildren(...v){this.children=v},insertBefore(){}})
+ const holder=element(),modal={classList:{contains:()=>false}},queue={}
+ const line=new Function('document','$','state','api','fresh','graphTime','usd','setTimeout',chartScripts+';return {graphLine,followChart}')({createElement:element},id=>id==='miniGraph'?holder:modal,{me:{}},(op,b)=>new Promise(resolve=>queue[b.symbol]=resolve),()=>true,String,String,()=>{})
+ assert.doesNotMatch(line.graphLine([[1,3],[2,3]]).path,/NaN|Infinity/)
+ const selector={value:'BTC'},qs={BTC:{p:2,at:Date.now()},XAUUSD:{p:5,at:Date.now()}}
+ line.followChart(selector,qs,{},()=>{})
+ selector.value='XAUUSD'
+ line.followChart(selector,qs,{},()=>{})
+ queue.XAUUSD({source:'XAUS.com',points:[[1,3],[2,4]]})
+ await Promise.resolve()
+ queue.BTC({source:'Kraken',points:[[1,1],[2,2]]})
+ await Promise.resolve()
+ assert.equal(holder.children[0].children[0].textContent,'XAUS.com')
+ assert.match(holder.children[1].innerHTML,/height="60"/)
+ assert.match(guestView,/button.disabled=placing\|\|!fresh\(x\)\|\|buy&&max<=0/)
+ console.log('PASS fixed size SVG, flat prices, rapid symbol switching and zero-balance purchase guard')
+}
