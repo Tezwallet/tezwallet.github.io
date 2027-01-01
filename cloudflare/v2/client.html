@@ -152,7 +152,7 @@ window.addEventListener('beforeinstallprompt',e=>{
 .installHelp{margin:0 0 14px;padding:12px 14px;line-height:1.6;text-align:left;font-size:14px;background:#10151e;border-radius:12px;color:#e3e5ec;overflow-wrap:anywhere}
 @media(display-mode:standalone){#authView>.installApp,.installApp{display:none}}</style><style>
 #miniGraph{box-sizing:border-box;height:112px;overflow:hidden;border:1px solid #ffffff17;border-radius:14px;background:#10131b;padding:8px 10px;margin:4px 0 10px;font-variant-numeric:tabular-nums}
-#miniGraph svg{display:block}
+#chartCard{scroll-margin:12px 0 90px;padding:13px;margin:12px 0}#chartPick{width:54%;min-width:0;margin:0;padding:9px;font-weight:700;color:#ffda79}#boardPrice{overflow-wrap:anywhere}#boardGraph{margin-top:10px;min-height:140px;font-variant-numeric:tabular-nums}#boardGraph .plot{display:flex;align-items:stretch;gap:4px}#boardGraph .axis{display:flex;flex-direction:column;justify-content:space-between;padding:3px 0;font-size:10px;color:#bfc7d3;text-align:right}#boardGraph svg{min-width:0;height:104px;display:block}#miniGraph svg{display:block}
 .graphLegend,.graphEmpty{display:flex;align-items:center;justify-content:space-between;color:#bfc7d3;font-size:clamp(9px,2.7vw,11px);gap:4px;line-height:17px}
 .graphLegend span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .graphEmpty{height:72px;justify-content:center;font-size:13px}
@@ -199,6 +199,9 @@ window.addEventListener('beforeinstallprompt',e=>{
 <div class="card"><div class="flex"><span class="muted">Mavjud virtual balans</span><b id="free"></b></div>
 <div class="pair"><button class="btn" id="buy">Sotib olish</button><button class="btn secondary" id="sell">Sotish</button></div>
 <div class="small" id="orderStatus"></div></div>
+<div id="chartCard" class="card">
+<div class="flex"><select id="chartPick" class="input" aria-label="Aktiv"><option value="BTC">BTC / USD</option></select><div class="right"><b id="boardPrice">—</b><div class="small" id="boardStamp"></div></div></div>
+<div id="boardGraph" role="img" aria-label="Narx grafigi"></div></div>
 <div id="assets"></div>
 <div class="sectionhead"><h2>DEX va memkoinlar</h2></div>
 <div class="scroll"><button class="tab active" id="rising">24 soat · +100% – 10 000%</button><button class="tab" id="fullDex">Barcha kuzatilganlar</button></div>
@@ -400,7 +403,8 @@ function nav(){
 function go(p){
  page=p;nav();for(const k of pages)$(k).classList[k===p?'remove':'add']('hidden')
  window.scrollTo(0,0)
- if(p==='market')loadMarket()
+ ++boardSeq;boardAt=0
+ if(p==='market'){selectedCoin='BTC';showBoard();loadMarket()}
  if(p==='home')loadPrices()
  refresh().catch(()=>{})
 }
@@ -426,6 +430,7 @@ $('homeRefresh').onclick=()=>loadMarket()
 $('home').onclick=e=>{const el=e.target.closest('[data-asset]');if(el){go('market');order('buy',el.dataset.asset)}}
 function drawMarket(){
  if(!state.me)return
+ showBoard()
  const q=quotes()
  function row([k,x]){
  const dex=k.startsWith('dex:'),desc=dex?x.source+' · '+x.net+' · '+x.addr.slice(0,5)+'…'+x.addr.slice(-4):x.source
@@ -468,51 +473,95 @@ async function updateQuotes(seq){
  }))
 
 }
-$('reload').onclick=()=>{refresh().catch(()=>{});loadMarket()}
+$('reload').onclick=()=>{boardAt=0;refresh().catch(()=>{});loadMarket()}
 $('rising').onclick=$('fullDex').onclick=e=>{onlyRising=e.target.id==='rising';$('rising').classList.toggle('active',onlyRising);$('fullDex').classList.toggle('active',!onlyRising);drawMarket()}
-$('market').onclick=e=>{const b=e.target.closest('[data-asset],[data-owned]');if(b)order(b.dataset.owned?'sell':'buy',b.dataset.asset||b.dataset.owned)}
-$('buy').onclick=()=>order('buy')
-$('sell').onclick=()=>order('sell')
+$('market').onclick=e=>{const b=e.target.closest('[data-asset],[data-owned]');if(b?.dataset.owned)order('sell',b.dataset.owned);else if(b)chooseCoin(b.dataset.asset)}
+$('buy').onclick=()=>order('buy',selectedCoin)
+$('sell').onclick=()=>order('sell',held(selectedCoin)?selectedCoin:undefined)
 const graphTime=at=>new Date(at).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})
-function graphLine(points){
- const vals=points.map(x=>x[1]),low=Math.min(...vals),high=Math.max(...vals)
- const first=points[0][0],span=points.at(-1)[0]-first
- const peak=high-low
- const coords=points.map(([t,p])=>[3+310*(t-first)/span,peak?57-52*(p-low)/peak:31].map(n=>n.toFixed(2)))
- return {path:'M'+coords.map(pair=>pair.join(',')).join(' L'),y:coords.at(-1)[1],pct:100*(vals.at(-1)/vals[0]-1),high,low}
+function candlePlot(rows){
+ const data=rows.slice(-48),low=Math.min(...data.map(x=>x[3])),high=Math.max(...data.map(x=>x[2]))
+ const y=p=>high===low?30:55-50*(p-low)/(high-low)
+ const w=308/Math.max(12,data.length)
+ let svg='<path d="M0 5H316 M0 30H316 M0 55H316" stroke="#ffffff19" stroke-dasharray="3 4"/>'
+ data.forEach(([,o,h,l,c],i)=>{
+  const x=312-w*(data.length-i-.5),color=c>=o?'#50d6ab':'#ff717d'
+  svg+='<line x1="'+x+'" x2="'+x+'" y1="'+y(h)+'" y2="'+y(l)+'" stroke="'+color+'" stroke-width="1"/><rect x="'+(x-w*.33)+'" y="'+Math.min(y(o),y(c))+'" width="'+w*.66+'" height="'+Math.max(1,Math.abs(y(o)-y(c)))+'" fill="'+color+'"/>'
+ })
+ return {svg,low,high,pct:100*(data.at(-1)[4]/data[0][1]-1)}
+}
+let selectedCoin='BTC',boardSeq=0,boardKey='',boardHistory=null,boardAt=0
+function chooseCoin(symbol){
+ selectedCoin=symbol
+ showBoard(true)
+ $('chartCard').scrollIntoView({block:'nearest'})
+}
+$('chartPick').onchange=e=>chooseCoin(e.target.value)
+function showBoard(force=false){
+ if(page!=='market'||!state.me)return
+ const q=quotes(),pick=$('chartPick'),node=$('boardGraph'),symbol=selectedCoin
+ const keys=[...new Set(['BTC',...Object.keys(q),symbol])]
+ const options=keys.map(k=>{
+  const x=q[k]
+  return '<option value="'+esc(k)+'">'+esc(x?.name?x.name+' · '+x.net+' · '+x.addr.slice(-5):k==='XAUUSD'?'XAU / USD':k+' / USD')+'</option>'
+ }).join('')
+ if(pick._options!==options){pick.innerHTML=options;pick._options=options}
+ pick.value=symbol
+ const quote=q[symbol]
+ $('boardPrice').textContent=quote?usd(quote.p):'—'
+ $('boardStamp').textContent=quote?(fresh(quote)?'':'⚠ ')+new Date(quote.at).toLocaleTimeString():''
+ if(!force&&boardKey===symbol&&Date.now()-boardAt<22000)return
+ if(symbol.startsWith('dex:')&&!quote){node.textContent='Narxlar olinmadi';boardKey='';++boardSeq;return}
+ const seq=++boardSeq
+ if(boardKey!==symbol)boardHistory=null
+ boardKey=symbol;boardAt=Date.now()
+ const draw=waiting=>paintGraph(node,boardHistory||{},quotes()[symbol]||{},waiting)
+ draw(true)
+ api('market',{chart:true,symbol}).then(data=>{
+  if(seq===boardSeq&&page==='market'&&state.me){boardHistory=data;draw(false)}
+ }).catch(()=>{if(seq===boardSeq){boardAt=0;draw(false)}})
 }
 function paintGraph(node,history,quote,waiting){
- const samples=new Map(history.points)
- if(quote.at>=(history.points.at(-1)?.[0]||0))samples.set(quote.at,quote.p)
- const points=[...samples].filter(([t,p])=>Number.isFinite(t)&&Number.isFinite(p)&&p>0).sort((a,b)=>a[0]-b[0])
+ const points=history.candles||[]
  const last=points.at(-1)
  const caption=document.createElement('div')
  caption.className='graphLegend'
  const provider=document.createElement('span')
  provider.textContent=[...new Set([history.source,quote.source].filter(Boolean))].join(" · ")||"USD"
  const tag=document.createElement('span')
- tag.textContent=last?graphTime(last[0]):'USD'
+ tag.textContent=last?'15m · '+graphTime(last[0]):'USD'
  caption.append(provider,tag)
  node.replaceChildren(caption)
- if(points.length<2){
+ if(!points.length){
   const hint=document.createElement('div')
   hint.className='graphEmpty'
   hint.textContent=waiting?'Yuklanmoqda…':'Narx tarixi hozircha yetarli emas'
   node.append(hint)
   return
  }
- const {path,y,pct,high,low}=graphLine(points)
+ const {svg,pct,high,low}=candlePlot(points)
  const color=pct<0?'#ff938e':pct>0?'#78e4c4':'#ffda79'
  const diff=document.createElement('b')
  diff.style.color=color
  diff.textContent=(pct>0?'+':'')+pct.toFixed(2)+'%'
  caption.insertBefore(diff,tag)
  const drawing=document.createElement('div')
- drawing.innerHTML='<svg width="100%" height="60" viewBox="0 0 316 62" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="twArea" x1="0" x2="0" y1="0" y2="1"><stop stop-color="'+color+'" stop-opacity=".3"/><stop offset="1" stop-color="'+color+'" stop-opacity="0"/></linearGradient></defs><path d="M3 6H313 M3 31H313 M3 57H313" stroke="#ffffff22" stroke-dasharray="3 5"/><path d="'+path+' L313 62 H3 Z" fill="url(#twArea)"/><path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="1.8" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><circle cx="313" cy="'+y+'" r="2.7" fill="'+color+'"/></svg>'
+ drawing.innerHTML='<svg width="100%" height="60" viewBox="0 0 316 62" preserveAspectRatio="none" aria-hidden="true">'+svg+'</svg>'
+ if(node.id==='boardGraph'){
+  drawing.className='plot'
+  const axis=document.createElement('div')
+  axis.className='axis'
+  for(const price of high===low?[high]:[high,(high+low)/2,low]){
+   const tick=document.createElement('span')
+   tick.textContent=price.toLocaleString('en-US',{maximumSignificantDigits:6})
+   axis.append(tick)
+  }
+  drawing.append(axis)
+ }
  const foot=document.createElement('div')
  foot.className='graphLegend'
  const start=document.createElement('span'),range=document.createElement('span')
- start.textContent=graphTime(points[0][0])
+ start.textContent=graphTime(points.slice(-48)[0][0])
  range.textContent='↓ '+usd(low)+'  ↑ '+usd(high)
  foot.append(start,range)
  node.append(drawing,foot)
@@ -542,7 +591,7 @@ function followChart(pick,q,ids,recalc){
     }
    }
    const result=await api('market',{chart:true,symbol})
-   if(valid()&&result.points?.length)history=result
+   if(valid())history=result
   }catch{}finally{
    if(valid()){
     if(!fresh(q[symbol]))recalc()

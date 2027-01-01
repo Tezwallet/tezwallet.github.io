@@ -638,7 +638,7 @@ console.log('PASS free-form message through both controllers, isolated DB and si
 {
  const saved=globalThis.fetch
  const at=Math.floor(Date.now()/1000)-3600
- const candles=[[at+900,1,2,3,43],[at,1,2,3,42],[at,0,0,0,42],[at+450,1,2,3,-1]]
+ const candles=[[at+900,45,46,41,43],[at,40,44,39,42],[at,0,0,0,42],[at+450,1,2,3,-1]]
  let calls=0
  globalThis.fetch=async url=>{
   calls++
@@ -652,7 +652,7 @@ console.log('PASS free-form message through both controllers, isolated DB and si
  await remote('api/dex',{},tokenUser)
  const btcGraph=await history('BTC'),before=calls
  assert.deepEqual(btcGraph.points.slice(0,2),[[at*1000,42],[(at+900)*1000,43]])
- assert.equal(btcGraph.source,'Kraken')
+ assert.equal(btcGraph.source,'Kraken');assert.deepEqual(btcGraph.candles,[[at*1000,40,44,39,42],[(at+900)*1000,45,46,41,43]])
  await history('BTC')
  assert.equal(calls,before)
  assert.equal((await history('XAUUSD')).points[0][1],3801)
@@ -664,21 +664,44 @@ console.log('PASS free-form message through both controllers, isolated DB and si
  assert.ok(noFeed.points.length<=1)
  globalThis.fetch=saved
  console.log('PASS authenticated chart route, crypto, gold, DEX, invalid prices, cache and unavailable feed')
- const chartScripts=guestView.slice(guestView.indexOf('function graphLine'),guestView.indexOf('function order(side,key)'))
+ const chartScripts=guestView.slice(guestView.indexOf('function candlePlot'),guestView.indexOf('function order(side,key)'))
  const element=()=>({style:{},isConnected:true,children:[],append(...v){this.children.push(...v)},replaceChildren(...v){this.children=v},insertBefore(){}})
  const holder=element(),modal={classList:{contains:()=>false}},queue={}
- const line=new Function('document','$','state','api','fresh','graphTime','usd','setTimeout',chartScripts+';return {graphLine,followChart}')({createElement:element},id=>id==='miniGraph'?holder:modal,{me:{}},(op,b)=>new Promise(resolve=>queue[b.symbol]=resolve),()=>true,String,String,()=>{})
- assert.doesNotMatch(line.graphLine([[1,3],[2,3]]).path,/NaN|Infinity/)
+ const line=new Function('document','$','state','api','fresh','graphTime','usd','setTimeout',chartScripts+';return {candlePlot,followChart}')({createElement:element},id=>id==='miniGraph'?holder:modal,{me:{}},(op,b)=>new Promise(resolve=>queue[b.symbol]=resolve),()=>true,String,String,()=>{})
+ assert.doesNotMatch(line.candlePlot([[1,3,3,3,3]]).svg,/NaN|Infinity/)
  const selector={value:'BTC'},qs={BTC:{p:2,at:Date.now()},XAUUSD:{p:5,at:Date.now()}}
  line.followChart(selector,qs,{},()=>{})
  selector.value='XAUUSD'
  line.followChart(selector,qs,{},()=>{})
- queue.XAUUSD({source:'XAUS.com',points:[[1,3],[2,4]]})
+ queue.XAUUSD({source:'XAUS.com',candles:[[1,3,5,2,4]]})
  await Promise.resolve()
  queue.BTC({source:'Kraken',points:[[1,1],[2,2]]})
  await Promise.resolve()
  assert.equal(holder.children[0].children[0].textContent,'XAUS.com')
- assert.match(holder.children[1].innerHTML,/height="60"/)
+ assert.match(holder.children[1].innerHTML,/<rect/);assert.match(holder.children[1].innerHTML,/height="60"/)
  assert.match(guestView,/button.disabled=placing\|\|!fresh\(x\)\|\|buy&&max<=0/)
  console.log('PASS fixed size SVG, flat prices, rapid symbol switching and zero-balance purchase guard')
+}
+{
+ const script=readFileSync(new URL('./client.html',import.meta.url),'utf8')
+ const body=script.slice(script.indexOf('function candlePlot'),script.indexOf('let chartSeq'))
+ const dom={},wait={}
+ const element=()=>({style:{},append(){},insertBefore(){},replaceChildren(caption){this.caption=caption},scrollIntoView(){}})
+ const get=id=>dom[id]??=element()
+ const q={BTC:{p:1,at:1},ETH:{p:2,at:2},XAUUSD:{p:3,at:3},'dex:base:abcd':{p:4,at:4,name:'Coin',net:'base',addr:'abcd'}}
+ const events=[]
+ const start=new Function('$','quotes','api','document','esc','fresh','usd','graphTime','events',
+ "const page='market',state={me:{}};"+body+";paintGraph=(n,h)=>events.push(h.source);return showBoard")(get,()=>q,(_,b)=>new Promise(resolve=>wait[b.symbol]=resolve),{createElement:element},String,()=>true,String,String,events)
+ start()
+ assert.equal(get('chartPick').value,'BTC')
+ for(const value of ['ETH','XAUUSD','dex:base:abcd'])get('chartPick').onchange({target:{value}})
+ for(const symbol of ['dex:base:abcd','BTC','ETH','XAUUSD'])wait[symbol]({source:symbol})
+ await Promise.resolve()
+ assert.equal(events.at(-1),'dex:base:abcd')
+ assert.equal(get('boardPrice').textContent,'4')
+ console.log('PASS BTC board default and late crypto, gold and DEX responses')
+ const convert=new Function(source.slice(source.indexOf('function bars('),source.indexOf('async function chartHistory'))+';return {sampled,exchangeBars}')()
+ assert.deepEqual(convert.exchangeBars('Coinbase',[[1000,2,8,3,7,100]],1010000).candles,[[1000000,3,8,2,7]])
+ assert.deepEqual(convert.sampled([[100,2],[200,8],[300,1],[400,4],[900000,3]]),[[0,2,8,1,4],[900000,3,3,3,3]])
+ console.log('PASS Coinbase OHLC order and 15 minute sampled gold candles')
 }

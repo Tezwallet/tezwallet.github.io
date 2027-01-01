@@ -144,25 +144,46 @@ function seriesOf(rows,now){
  const end=ordered.at(-1)?.[0]||now
  return ordered.filter(([at])=>at>=end-86400000).slice(-300)
 }
+function bars(rows,now){
+ const valid=new Map()
+ for(const row of rows){
+  const [t,o,h,l,c]=row.map(Number)
+  if(t>now-96*3600000&&t<=now+60000&&l>0&&l<=Math.min(o,c)&&h>=Math.max(o,c)&&h<1e11)valid.set(t,[t,o,h,l,c])
+ }
+ return [...valid.values()].sort((a,b)=>a[0]-b[0]).slice(-96)
+}
+function sampled(points){
+ const result=[]
+ for(const [time,p] of points){
+  const t=Math.floor(time/900000)*900000,last=result.at(-1)
+  if(last?.[0]===t){last[2]=Math.max(last[2],p);last[3]=Math.min(last[3],p);last[4]=p}
+  else result.push([t,p,p,p,p])
+ }
+ return result
+}
+function exchangeBars(source,rows,now){
+ const candles=bars(rows.map(([t,a,b,c,d])=>source==='Coinbase'?[1000*t,c,b,a,d]:[1000*t,a,b,c,d]),now)
+ return {source,candles,points:candles.map(x=>[x[0],x[4]])}
+}
 async function chartHistory(symbol,now){
  if(symbol==='XAUUSD'){
   const data=await feed('https://xaus.com/api/v1/intraday?symbol=xau&hours=96')
-  return {source:'XAUS.com',points:seriesOf(data.points.map(x=>[x.t*1000,x.p]),now)}
+  const points=seriesOf(data.points.map(x=>[x.t*1000,x.p]),now);return {source:'XAUS.com',points,candles:sampled(points)}
  }
  if(dexKey.test(symbol)){
   const [,net,pool]=symbol.split(':')
   const data=await feed(gt+'/networks/'+net+'/pools/'+pool+'/ohlcv/minute?aggregate=15&limit=96&currency=usd&token=base')
-  return {source:'GeckoTerminal',points:seriesOf(data.data.attributes.ohlcv_list.map(x=>[1000*x[0],x[4]]),now)}
+  return exchangeBars('GeckoTerminal',data.data.attributes.ohlcv_list,now)
  }
  try{
   const pair=({BTC:'XBT',DOGE:'XDG'})[symbol]||symbol
   const raw=await feed('https://api.kraken.com/0/public/OHLC?interval=15&pair='+pair+'USD&since='+Math.floor((now-86400000)/1000))
   const rows=Object.values(raw.result).find(Array.isArray)
-  const points=seriesOf(rows.map(x=>[1000*x[0],x[4]]),now)
-  if(points.length>1)return {source:'Kraken',points}
+  const history=exchangeBars('Kraken',rows,now)
+  if(history.candles.length>1)return history
  }catch{}
  const data=await feed('https://api.exchange.coinbase.com/products/'+symbol+'-USD/candles?granularity=900')
- return {source:'Coinbase',points:seriesOf(data.map(x=>[1000*x[0],x[4]]),now)}
+ return exchangeBars('Coinbase',data,now)
 }
 async function chart(q,symbol){
  if(typeof symbol!=='string'||!(symbols.includes(symbol)||symbol==='XAUUSD'||dexKey.test(symbol)))return fail()
@@ -172,11 +193,12 @@ async function chart(q,symbol){
  if(isDex&&!sample)return fail('Narx eskirgan. Bozorni yangilang.',409)
  const cached=await q('SELECT * FROM tw2_graph WHERE symbol=?',symbol).first()
  let data=cached?JSON.parse(cached.payload):{points:[],source:''}
- const due=!cached||now-cached.checked>(data.points.length>1?300000:60000)
+ const due=!cached||!data.candles||now-cached.checked>=25000
+ if(!data.candles)data={source:"",points:[],candles:[]}
  if(due){
   try{
    const history=await chartHistory(symbol,now)
-   if(history.points.length>1)data=history
+   if(history.candles.length)data=history
   }catch{}
  }
  const recent=sample&&!sample.old&&sample.at>now-900000
@@ -185,10 +207,12 @@ async function chart(q,symbol){
   data.points.push([sample.at,sample.p])
  }
  data.points=seriesOf(data.points,now)
+ data.candles=bars(data.candles,now)
  if(due||recent&&data.points.length<10){
   await q("INSERT INTO tw2_graph(symbol,checked,payload) VALUES(?,?,?) ON CONFLICT(symbol) DO UPDATE SET checked=excluded.checked,payload=excluded.payload WHERE excluded.checked>=checked",symbol,due?now:cached.checked,JSON.stringify(data)).run()
   if(due)await q("DELETE FROM tw2_graph WHERE checked<?",now-4*86400000).run()
  }
+ if(!data.candles.length){data.candles=sampled(data.points);data.sampled=true}
  return reply(data)
 }
 
