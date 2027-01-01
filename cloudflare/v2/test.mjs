@@ -887,3 +887,35 @@ console.log('PASS free-form message through both controllers, isolated DB and si
  assert.equal(sent.uid,7)
  console.log('PASS admin symbol selector, DEX switching, decimal quantity and target user')
 }
+{
+ const C=await account('Cash','cash@example.invalid')
+ const state=async()=>(await callRoute('state',{},C.ticket)).data
+ const start=await state()
+ assert.equal(start.items.length,0)
+ const uid=start.me.uid
+ const action=(kind,amount)=>({uid,kind,amount,rev:start.rev,nonce:crypto.randomUUID(),unit:'UZS',note:'Virtual test'})
+ const adjust=b=>sendRoute('api/adjust',{...ident,cookie:O.ticket},b)
+ const plus=action('deposit',2500000)
+ assert.equal((await sendRoute('app/api/adjust',{cookie:C.ticket},{pageKey:testPage,...plus})).status,404)
+ assert.equal((await adjust(plus)).status,200)
+ assert.equal((await adjust(plus)).status,409)
+ const minus=action('withdraw',500000)
+ assert.equal((await adjust(minus)).status,200)
+ assert.equal((await adjust(minus)).status,409)
+ const result=await state()
+ assert.equal(result.me.balance,2000000)
+ assert.equal(result.items.length,2)
+ assert.ok(result.items.every(x=>x.status==='approved'&&x.method.startsWith('Admin')))
+ assert.equal((await adjust(action('withdraw',2000001))).status,409)
+ assert.equal((await adjust(action('withdraw',2000000))).status,200)
+ assert.equal((await state()).me.balance,0)
+ console.log('PASS admin credits and debits without customer deposit, history, replay and overdraft')
+}
+{
+ const html=readFileSync(new URL('panel.html',import.meta.url),'utf8')
+ const get=Function('document',html.slice(html.indexOf('function cashLabel'),html.indexOf('function rows(){'))+';return cashActions')({documentElement:{lang:'uz'}})
+ assert.match(get({uid:27}),/adjust\(27,false\).*Pul qo‘shish.*adjust\(27,true\).*Pul yechish/)
+ assert.equal(get({uid:27,blocked:true}),'')
+ assert.ok(html.includes('+cashActions(x)+'))
+ console.log('PASS direct credit and debit buttons on unblocked accounts')
+}
