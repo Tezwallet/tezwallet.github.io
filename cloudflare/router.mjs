@@ -4,8 +4,12 @@ import next from './v2/worker.mjs'
 // Use a separate namespace in the existing Access-protected D1 binding.
 // Rewrite only the static SQL templates. Bound customer values never pass through here.
 const names=/\b(login_activity|owner_key|member_cards|locked_users|profiles|tickets|prefs|attempts|requests|applied_changes|market_snap|holdings|accounts|messages|messages_uid|by_uid)\b/g
+// One-time fresh V2 account set. Keep the previous tables offline and preserve
+// owner credentials, settings, notices, rate limits and cached market data.
+const accountTables=new Set(['login_activity','member_cards','locked_users','profiles','tickets','requests','applied_changes','holdings','accounts','messages','messages_uid','by_uid'])
+const tableName=name=>(accountTables.has(name)?'tw2_fresh_':'tw2_')+name
 function isolated(db){
- return {prepare(sql){return db.prepare(sql.replace(names,'tw2_$1'))},batch(items){return db.batch(items)}}
+ return {prepare(sql){return db.prepare(sql.replace(names,tableName))},batch(items){return db.batch(items)}}
 }
 let initialized
 export default {async fetch(req,env,ctx){
