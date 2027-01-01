@@ -512,3 +512,72 @@ browser.twMessage(shown,'New',3,async()=>({translation:'Новое'}))
 await Promise.resolve()
 assert.equal(shown.children[0].textContent,'Новое')
 console.log('PASS original toggle, language switch and stale translation race')
+
+// Exercise the same two controllers used on the live site, backed by isolated D1.
+async function chatDevice(staffSide,code){
+ const file=staffSide?'panel.html':'client.html'
+ const raw=readFileSync(new URL(file,import.meta.url),'utf8')
+ const controller=raw.slice(raw.indexOf('let chatSeq'),raw.indexOf('},2500)')+9)
+ let poll
+ const node=()=>({...baseNode,...makeTextNode(),classList:{add(){}},dataset:{},children:[],append(...kids){
+  this.children.push(...kids)
+  for(const kid of kids){
+   kid.replaceWith=next=>{this.children[this.children.indexOf(kid)]=next}
+   kid.remove=()=>{this.children.splice(this.children.indexOf(kid),1)}
+  }
+ },showModal(){this.open=true},replaceChildren(...kids){this.children=kids}})
+ const elements={lang:{...pick,value:code}}
+ const $=id=>elements[id]??=node()
+ const screen={...doc,body:node(),createElement:node,getElementById:$}
+ const win={alert(){},prompt(){},confirm(){}}
+ new Function('window','document','MutationObserver','localStorage',localeScript)(win,screen,class{observe(){}},{getItem:()=>code,setItem(){}})
+ const sendAPI=async(op,b)=>staffSide?chatOp(b.action,b):(await remote('api/chat',b,tokenUser)).json()
+ const talkFn=new Function('window','document','$','sessionStorage','api','setInterval',controller+'\nreturn talk')(win,screen,$,{setItem(){}},sendAPI,fn=>{poll=fn})
+ await talkFn(proof.me.uid,staffSide)
+ return {poll,send:async text=>{$('draft').value=text;await $('chatSend').onclick()},
+ language:value=>{$('lang').value=value;$('lang').onchange()},
+ lines:()=> {if($('chatError').textContent)throw Error($('chatError').textContent);return $('conversation').children.map(div=>div.children[1])}}
+}
+const sender=await chatDevice(true,'uz')
+const reader=await chatDevice(false,'kk')
+await sender.send('Salom!')
+assert.equal(sender.lines().length,1)
+await reader.poll()
+const firstLine=reader.lines()[0]
+assert.equal(firstLine.children[0].textContent,'Сәлем!')
+await reader.send('Маған көмек керек.')
+await sender.poll()
+assert.equal(sender.lines()[1].children[0].textContent,'Menga yordam kerak.')
+assert.equal(reader.lines()[0],firstLine)
+reader.language('ru')
+assert.equal(firstLine.children[0].textContent,'Привет!')
+assert.equal(reader.lines()[1].textContent,'Маған көмек керек.')
+console.log('PASS two live chat controllers, replies, retention, switching and sender originals')
+const syncWords=['Salom','Привет','Сәлем','Салом','Салам','Hello']
+const codes=['uz','ru','kk','tg','ky','en']
+for(let from=0;from<6;from++){
+ await sender.send(syncWords[from])
+ await reader.poll()
+ for(let to=0;to<6;to++){
+  if(from===to)continue
+  reader.language(codes[to])
+  assert.equal(reader.lines().at(-1).children[0].textContent,syncWords[to])
+ }
+}
+console.log('PASS six languages, all 30 greeting directions with no model calls')
+const modelTargets=new Set()
+env.AI={async run(model,{messages}){
+ const requested=messages[0].content.split('into ')[1].split('.')[0]
+ modelTargets.add(requested)
+ assert.equal(messages[1].content,'Bugun soat ⟦1⟧ gaplashamiz')
+ return {choices:[{message:{content:[{type:'text',text:'Бүгін сағат ⟦1⟧ сөйлесеміз'}]}}]}
+}}
+reader.language('kk')
+await sender.send('Bugun soat 17:35 gaplashamiz')
+await reader.poll()
+const rendered=reader.lines().at(-1)
+for(let n=0;!rendered.children.length&&n<30;n++)await new Promise(resolve=>setImmediate(resolve))
+assert.equal(rendered.children[0].textContent,'Бүгін сағат 17:35 сөйлесеміз')
+assert.ok(modelTargets.has('Kazakh (Cyrillic script)'))
+assert.equal(sender.lines().at(-1).textContent,'Bugun soat 17:35 gaplashamiz')
+console.log('PASS free-form message through both controllers, isolated DB and simulated model with protected timestamp')

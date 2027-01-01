@@ -397,13 +397,47 @@ const labels={
  tg:['Матни аслӣ','Намоиши тарҷума','Тарҷумаи худкор'],
  en:['Original','Show translation','Automatic translation']
 }
+// Exact conversational phrases work instantly in both directions.
+const chatCodes=['uz','ru','kk','tg','ky','en']
+const greetings=[
+ ['Salom','Привет','Сәлем','Салом','Салам','Hello'],
+ ['Assalomu alaykum','Здравствуйте','Сәлеметсіз бе','Ассалому алайкум','Саламатсызбы','Hello there'],
+ ['Rahmat','Спасибо','Рақмет','Ташаккур','Рахмат','Thank you'],
+ ['Katta rahmat','Большое спасибо','Көп рақмет','Ташаккури зиёд','Чоң рахмат','Thank you very much'],
+ ['Yordamingiz uchun rahmat','Спасибо за помощь','Көмегіңізге рақмет','Барои ёрӣ ташаккур','Жардамыңыз үчүн рахмат','Thank you for your help'],
+ ['Menga yordam kerak','Мне нужна помощь','Маған көмек керек','Ба ман кӯмак лозим аст','Мага жардам керек','I need help'],
+ ['Qanday yordam bera olaman','Чем могу помочь','Қалай көмектесе аламын','Чӣ гуна кӯмак карда метавонам','Кантип жардам бере алам','How can I help'],
+ ['Iltimos, kuting','Пожалуйста, подождите','Күте тұрыңызшы','Лутфан, интизор шавед','Сураныч, күтө туруңуз','Please wait'],
+ ['So‘rovingiz tekshirilmoqda','Ваша заявка проверяется','Өтініміңіз тексерілуде','Дархости шумо санҷида мешавад','Сурамыңыз текшерилүүдө','Your request is being reviewed'],
+ ['Xabaringizni oldim','Я получил ваше сообщение','Хабарламаңызды алдым','Паёми шуморо гирифтам','Билдирүүңүздү алдым','I received your message'],
+ ['Tushunarli','Понятно','Түсінікті','Фаҳмо','Түшүнүктүү','Understood'],
+ ['Xayr','До свидания','Сау болыңыз','Хайр','Кош болуңуз','Goodbye']
+]
+const normalizeMessage=s=>s.trim().toLowerCase().replace(/['’ʻʼ`]/g,'‘').replace(/\s+/g,' ')
+const lookup=new Map()
+for(const row of greetings)for(const message of row)lookup.set(normalizeMessage(message),row)
+function localMessage(source,code){
+ const suffix=source.match(/[.!?…]+$/u)?.[0]||''
+ const main=source.slice(0,source.length-suffix.length)
+ const row=lookup.get(normalizeMessage(main))
+ if(row){
+  const result=row[chatCodes.indexOf(code)]
+  return normalizeMessage(result)===normalizeMessage(main)?source:result+suffix
+ }
+ if(!/\p{L}/u.test(source))return source
+ if(table.has(source)&&index>0)return t(source)
+ return ''
+}
+const retryLabels=['Qayta tarjima qilish','Повторить перевод','Қайта аудару','Такрори тарҷума','Кайра которуу','Retry translation']
+
 const visible=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
  for(const entry of entries){
   const job=live.get(entry.target)
-  if(job&&entry.isIntersecting)job.run()
+  if(job){job.inView=entry.isIntersecting;if(job.inView)job.run()}
  }
 }):null
 function forget(node){
+ clearTimeout(live.get(node)?.timer)
  visible?.unobserve(node)
  live.delete(node)
 }
@@ -422,13 +456,29 @@ window.twMessage=(node,source,key,load)=>{
  node.setAttribute('data-raw','')
  node.textContent=source
  if(!source||!labels[code])return
- const job={source,code,key,load,retry:Infinity,async run(){
+ function failed(){
+  if(!node.isConnected||live.get(node)!==job)return
+  job.tries++
+  const delay=[3200,10000,22000][job.tries-1]
+  job.retry=delay?Date.now()+delay:Number.MAX_SAFE_INTEGER
+  if(delay){
+   job.timer=setTimeout(()=>{if(job.inView)job.run()},delay+50)
+  }else{
+   const retry=document.createElement('button')
+   retry.type='button'
+   retry.textContent=retryLabels[chatCodes.indexOf(code)]
+   retry.style.cssText='display:block;color:#ffda79;background:transparent;border:0;padding:4px 0;font-size:12px'
+   retry.onclick=()=>{retry.remove();job.tries=0;job.retry=0;job.run()}
+   node.append(retry)
+  }
+ }
+ const job={source,code,key,load,tries:0,inView:!visible,retry:Infinity,async run(){
   if(job.pending||job.done||live.get(node)!==job||!node.isConnected||job.retry!==Infinity&&job.retry>Date.now())return
   job.pending=true
   try{
-   const known=table.has(source)&&index>0
-   const {translation}=known?{translation:t(source)}:await load(code)
-   if(!translation){job.retry=Date.now()+65000;return}
+   const known=localMessage(source,code)
+   const translation=known||(await load(code)).translation
+   if(!translation){failed();return}
    job.done=true
    if(!node.isConnected||live.get(node)!==job||code!==select.value||translation===source||node.textContent!==source)return
    const log=node.closest('#conversation')
@@ -445,7 +495,7 @@ window.twMessage=(node,source,key,load)=>{
    paint()
    node.replaceChildren(span,toggle)
    if(stick)log.scrollTop=log.scrollHeight
-  }catch{job.retry=Date.now()+65000}
+  }catch{failed()}
   finally{job.pending=false}
  }}
  live.set(node,job)
@@ -455,9 +505,9 @@ window.twMessage=(node,source,key,load)=>{
 
 function change(){
  prune()
- for(const [node,j] of [...live])window.twMessage(node,j.source,j.key,j.load)
  const code=select.value||'uz'
  index=languages.indexOf(code)
+ for(const [node,j] of [...live])window.twMessage(node,j.source,j.key,j.load)
  document.documentElement.lang=code
  try{localStorage.setItem(storageKey,code)}catch{}
  if(typeof lang!=='undefined'&&(lang==='en'||code==='en')&&typeof applyLang==='function'){

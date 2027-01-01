@@ -222,8 +222,8 @@ async function renderTranslation(env,q,scope,id,rev,body,target){
   const entry=await q('SELECT result,stamp FROM tw2_mt WHERE '+key,...values).first()
   if(entry?.result)return entry.result
   const now=Date.now()
-  if(entry&&entry.stamp>now-60000)return ''
-  const lease=await q('INSERT INTO tw2_mt(scope,ref,rev,target,stamp) VALUES(?,?,?,?,?) ON CONFLICT(scope,ref,rev,target) DO UPDATE SET stamp=excluded.stamp WHERE result IS NULL AND stamp<=?',...values,now,now-60000).run()
+  if(entry&&entry.stamp>now-30000)return ''
+  const lease=await q('INSERT INTO tw2_mt(scope,ref,rev,target,stamp) VALUES(?,?,?,?,?) ON CONFLICT(scope,ref,rev,target) DO UPDATE SET stamp=excluded.stamp WHERE result IS NULL AND stamp<=?',...values,now,now-30000).run()
   if(!lease.meta.changes)return ''
   const day=Math.floor(now/86400000)
   const active=scope==='chat'
@@ -246,7 +246,8 @@ async function renderTranslation(env,q,scope,id,rev,body,target){
    ],temperature:0,max_tokens:800,store:false,chat_template_kwargs:{enable_thinking:false}
   })
   const choice=answer?.choices?.[0]
-  const raw=choice?.message?.content??answer?.response
+  const content=choice?.message?.content??answer?.response??answer?.output_text
+  const raw=Array.isArray(content)?content.map(part=>part?.text||'').join(''):content
   if(typeof raw!=='string'||choice?.finish_reason==='length')return ''
   const clean=raw.trim()
   const tokens=s=>s.match(/⟦[0-9]+⟧/g)?.join()||''

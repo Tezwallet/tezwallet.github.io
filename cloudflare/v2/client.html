@@ -225,7 +225,8 @@ async function talk(uid,staffSide=false){
  clearInterval(chatTimer)
  const session=++chatSeq
  const dlg=$('thread'),log=$('conversation'),draft=$('draft'),error=$('chatError'),send=$('chatSend')
- let editing=null,last=0,version=0,previous=''
+ let editing=null,last=0,version=0,previous='',reading=false
+ const bubbles=new Map()
  draft.value='';error.textContent='';log.textContent='Yuklanmoqda…';send.textContent='Yuborish'
  $('chatTitle').textContent=staffSide?'Chat · ID '+uid:'Chat'
  $('clearThread').hidden=!staffSide
@@ -236,6 +237,8 @@ async function talk(uid,staffSide=false){
  function reset(){draft.value='';editing=null;send.textContent='Yuborish';$('cancelEdit').hidden=true}
  $('cancelEdit').onclick=reset
  async function sync(action='read',data={}){
+  if(action==='read'&&reading)return
+  if(action==='read')reading=true
   const v=++version
   try{
    const result=await api(staffSide?'ownerChat':'chat',{uid,action,...data})
@@ -248,9 +251,13 @@ async function talk(uid,staffSide=false){
    previous=str;last=rows.at(-1)?.id||0
    sessionStorage.setItem('seen-v2-'+staffSide+'-'+uid,String(last))
    if(!staffSide)$('chatNotice').classList.add('hidden')
-   log.replaceChildren()
+   const current=new Set(rows.map(r=>r.id))
+   for(const [id,old] of bubbles)if(!current.has(id)){old.node.remove();bubbles.delete(id)}
+   if(rows.length&&!bubbles.size)log.replaceChildren()
    if(!rows.length)log.textContent='Hozircha xabar yo‘q'
    for(const r of rows){
+    const old=bubbles.get(r.id)
+    if(old&&old.body===r.body&&old.edited===r.edited)continue
     const mine=r.author===(staffSide?'admin':'client')
     const div=document.createElement('div'),info=document.createElement('small'),body=document.createElement('p')
     div.className=mine?'bubble mine':'bubble'
@@ -265,18 +272,21 @@ async function talk(uid,staffSide=false){
      remove.onclick=()=>{if(confirm('Xabaringiz o‘chirilsinmi?'))sync('remove',{id:r.id})}
      div.append(edit,remove)
     }
-    log.append(div)
+    if(old)old.node.replaceWith(div)
+    else log.append(div)
+    bubbles.set(r.id,{node:div,edited:r.edited,body:r.body})
     if(!mine&&r.body)window.twMessage?.(body,r.body,'chat:'+r.id+':'+(r.edited??r.created),
      translateTo=>api(staffSide?'ownerChat':'chat',{uid,action:'translate',id:r.id,version:r.edited??r.created,translateTo}))
    }
    if(bottom)log.scrollTop=log.scrollHeight
   }catch(e){if(session===chatSeq)error.textContent=e.message}
+  finally{if(action==='read')reading=false}
  }
  $('clearThread').onclick=()=>{if(last&&confirm('ID '+uid+' bilan yozishmalar ikkala tomondan o‘chirilsinmi?'))sync('clear',{last})}
  send.onclick=async()=>{if(!draft.value.trim())return;send.disabled=true;await sync(editing?'edit':'post',{id:editing,text:draft.value});send.disabled=false}
  send.disabled=false
  await sync()
- if(session===chatSeq)chatTimer=setInterval(()=>{if(!document.hidden&&!send.disabled)sync()},4500)
+ if(session===chatSeq)chatTimer=setInterval(()=>{if(!document.hidden&&!send.disabled)return sync()},2500)
 }
 
 const $=id=>document.getElementById(id);
