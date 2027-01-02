@@ -7,7 +7,7 @@ const names=/\b(login_activity|owner_key|member_cards|locked_users|profiles|tick
 // One-time fresh V2 account set. Keep the previous tables offline and preserve
 // owner credentials, settings, notices, rate limits and cached market data.
 const accountTables=new Set(['login_activity','member_cards','locked_users','profiles','tickets','requests','applied_changes','tw2_mt','tw2_asset_grants','tw2_portfolio','tw2_activity','holdings','accounts','messages','messages_uid','by_uid'])
-const tableName=name=>(accountTables.has(name)?'tw2_reset_20270101_a_':'tw2_')+name
+const tableName=name=>(accountTables.has(name)?'tw2_reset_20270102_a_':'tw2_')+name
 function isolated(db){
  return {prepare(sql){return db.prepare(sql.replace(names,tableName))},batch(items){return db.batch(items)}}
 }
@@ -32,6 +32,22 @@ export default {async fetch(req,env,ctx){
  if(!clientOnly&&!direct&&!req.headers.get('Cf-Access-Authenticated-User-Email'))return new Response('Cloudflare Access orqali kiring.',{status:403})
  if(!env.DB)return new Response('D1 unavailable',{status:503})
  if(!initialized)initialized=(async()=>{
+  // Only preserve a previously approved device, never sessions or pending links.
+  // The marker prevents a cold start from restoring a revoked device.
+  const prior='tw2_reset_20270101_a_tickets'
+  const current=tableName('tickets')
+  if(current!==prior && await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").bind(prior).first()){
+   await env.DB.prepare('CREATE TABLE IF NOT EXISTS tw2_migrations(key TEXT PRIMARY KEY)').run()
+   if(!await env.DB.prepare('SELECT key FROM tw2_migrations WHERE key=?').bind(current).first()){
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS '+current+'(id TEXT PRIMARY KEY,name TEXT,expires INTEGER)').run()
+    await env.DB.batch([
+     env.DB.prepare(`INSERT OR IGNORE INTO ${current}(id,name,expires)
+      SELECT id,name,expires FROM ${prior} WHERE name='@device' AND id LIKE 'device:%' AND expires>?
+      AND NOT EXISTS(SELECT 1 FROM tw2_migrations WHERE key=?)`).bind(Date.now(),current),
+     env.DB.prepare('INSERT OR IGNORE INTO tw2_migrations(key) VALUES(?)').bind(current)
+    ])
+   }
+  }
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS tw2_owner_key(id INTEGER PRIMARY KEY, hash TEXT NOT NULL,salt TEXT NOT NULL)').run()
   if(await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='owner_key'").first())
    await env.DB.prepare('INSERT OR IGNORE INTO tw2_owner_key(id,hash,salt) SELECT id,hash,salt FROM owner_key WHERE id=1').run()

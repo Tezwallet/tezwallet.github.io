@@ -275,7 +275,7 @@ async function talk(uid,staffSide=false){
    if(previous===str)return
    const bottom=!previous||log.scrollHeight-log.scrollTop-log.clientHeight<60||action!=='read'
    previous=str;last=rows.at(-1)?.id||0
-   sessionStorage.setItem('seen-v2-r1-'+staffSide+'-'+uid,String(last))
+   sessionStorage.setItem('seen-v2-r2-'+staffSide+'-'+uid,String(last))
    if(!staffSide)$('chatNotice').classList.add('hidden')
    const current=new Set(rows.map(r=>r.id))
    for(const [id,old] of bubbles)if(!current.has(id)){old.node.remove();bubbles.delete(id)}
@@ -378,7 +378,7 @@ function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 let inUSD=false
 const displaySum=n=>inUSD?money(n/getRate()):uzs(n)
 $('dollars').onclick=()=>{inUSD=!inUSD;renderApp()}
-function renderApp(){const u=state.me;$('chatNotice').classList.toggle('hidden',!(state.latest>Number(sessionStorage.getItem('seen-v2-r1-false-'+u.uid)||0)));$('balance').textContent=displaySum(u.balance);$('shownUnit').textContent=inUSD?'USD':'UZS';$('dollars').textContent=inUSD?'So‘m ⇄':'USD ⇄';$('welcome').textContent=tr('welcome')+', '+u.display;$('userLabel').textContent=sessionStorage.getItem('contact-v2-r1-'+u.uid)||'ID '+u.uid;$('methodLabel').textContent=state.method||'ID';$('free').textContent=displaySum(free());$('held').textContent=displaySum(u.held);$('myName').textContent=u.display;$('myId').textContent=u.uid;renderHistory();paintPortfolio();nav()
+function renderApp(){const u=state.me;$('chatNotice').classList.toggle('hidden',!(state.latest>Number(sessionStorage.getItem('seen-v2-r2-false-'+u.uid)||0)));$('balance').textContent=displaySum(u.balance);$('shownUnit').textContent=inUSD?'USD':'UZS';$('dollars').textContent=inUSD?'So‘m ⇄':'USD ⇄';$('welcome').textContent=tr('welcome')+', '+u.display;$('userLabel').textContent=sessionStorage.getItem('contact-v2-r2-'+u.uid)||'ID '+u.uid;$('methodLabel').textContent=state.method||'ID';$('free').textContent=displaySum(free());$('held').textContent=displaySum(u.held);$('myName').textContent=u.display;$('myId').textContent=u.uid;renderHistory();paintPortfolio();nav()
  const last=state.items.find(x=>x.trade)
  $('orderStatus').textContent=last&&(last.status==='rejected'||last.kind==='sell'&&last.status==='approved')?
  (last.trade.name||last.trade.symbol)+' · '+(last.status==='rejected'?'Rad etildi':'Sotildi'):'Virtual savdo · Admin tasdig‘i bilan'}
@@ -389,11 +389,11 @@ $('authBtn').onclick=async()=>{
  if(!name||!password)return $('authMsg').textContent=tr('fill');
  if(registering&&!display)return $('authMsg').textContent=tr('needName');
  $('authBtn').disabled=true;
- try{++epoch;await api(registering?'register':'login',{name,password,display:registering?display:''});$('password').value='';await refresh();if(!state.me)throw Error('Hisob sessiyasi saqlanmadi. Chrome’da cookie fayllariga ruxsat bering.');if(state.me&&state.method!=='ID'&&!/^[0-9]{1,6}$/.test(name)){sessionStorage.setItem('contact-v2-r1-'+state.me.uid,name);renderApp()}}
+ try{++epoch;await api(registering?'register':'login',{name,password,display:registering?display:''});$('password').value='';await refresh();if(!state.me)throw Error('Hisob sessiyasi saqlanmadi. Chrome’da cookie fayllariga ruxsat bering.');if(state.me&&state.method!=='ID'&&!/^[0-9]{1,6}$/.test(name)){sessionStorage.setItem('contact-v2-r2-'+state.me.uid,name);renderApp()}}
  catch(e){$('authMsg').textContent=e.message}finally{$('authBtn').disabled=false}
 };
 $('password').onkeydown=e=>{if(e.key==='Enter')$('authBtn').click()};
-$('logout').onclick=async()=>{try{await api('logout');++epoch;++serial;sessionStorage.removeItem('contact-v2-r1-'+state.me.uid);state={};marketData=dexData=null;page='home';for(const k of pages)$(k).classList[k==='home'?'remove':'add']('hidden');$('assets').innerHTML='';$('modalBody').innerHTML='';$('identity').value=$('fullName').value='';$('loginTab').click();showAuth()}catch(e){alert(e.message)}};
+$('logout').onclick=async()=>{try{await api('logout');++epoch;++serial;sessionStorage.removeItem('contact-v2-r2-'+state.me.uid);state={};marketData=dexData=null;page='home';for(const k of pages)$(k).classList[k==='home'?'remove':'add']('hidden');$('assets').innerHTML='';$('modalBody').innerHTML='';$('identity').value=$('fullName').value='';$('loginTab').click();showAuth()}catch(e){alert(e.message)}};
 
 let page='home',filter='all',marketData=null,dexData=null,onlyRising=true,serial=0
 const pages=['home','logs','market','profile']
