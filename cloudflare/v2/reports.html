@@ -1,0 +1,250 @@
+<style>
+#ledger{width:min(96vw,740px);padding:18px;max-height:92dvh;color:#f8f8ff;border-radius:22px}
+#ledger::backdrop{background:#03050bd9}
+#ledger h2{font-size:20px;margin:0}
+#ledger .manage>*{min-width:0;margin:0}
+#ledger :is(select,input,button){font:inherit;font-size:14px;min-width:0;padding:12px;border-radius:13px}
+#ledger select,#ledger input{width:100%}
+#ledger .row{gap:8px;flex-wrap:wrap}
+#ledger .metrics{display:grid;gap:8px;grid-template-columns:1fr 1fr;margin:12px 0}
+#ledger .metrics div{border:1px solid #383941;background:#101218;padding:10px;border-radius:14px}
+#ledger small{color:#bbc0cf}
+#ledger b{font-variant-numeric:tabular-nums}
+#ledger .metrics b{display:block;color:#ffe49c}
+#ledger [hidden]{display:none!important}
+</style>
+<dialog id="ledger" aria-labelledby="ledgerTitle" data-raw>
+<div class="row"><h2 id="ledgerTitle">Arxiv va hisobotlar</h2><button onclick="this.closest('dialog').close()" aria-label="Yopish">✕</button></div>
+<small>TezWallet · Virtual hisoblar · Toshkent vaqti</small>
+<label>Hisoblar guruhi<select id="book"></select></label>
+<div class="manage"><select id="viewBook" aria-label="Hisobot turi"><option value="activity">Amallar</option><option value="accounts">Mijozlar</option></select><button id="reloadBook">↻ Yangilash</button></div>
+<div id="periodBox">
+<div class="manage"><select id="period" aria-label="Davr"><option value="day">Kunlik</option><option value="week">Haftalik</option><option value="month">Oylik</option><option value="all">Barcha sanalar</option></select><input type="date" aria-label="Sana" id="bookDate"></div>
+<div class="manage"><select id="statusBook" aria-label="Holat"><option value="">Barcha holatlar</option><option value="approved">Tasdiqlandi</option><option value="pending">Tekshiruvda</option><option value="rejected">Rad etildi</option></select><select id="typeBook" aria-label="Amal"><option value="">Barcha amallar</option><option value="deposit">Depozit</option><option value="payment">To‘lov</option><option value="withdraw">Yechish</option><option value="buy">Xarid</option><option value="sell">Sotish</option><option value="grant">Admin aktivi</option></select></div>
+</div>
+<label>Mijoz ID<input inputmode="numeric" id="bookId" placeholder="Barcha mijozlar"></label>
+<div id="bookResult" aria-live="polite"></div>
+<div id="filesBook" class="manage" hidden><button id="getPDF" class="primary">↓ PDF</button><button id="getXLS">↓ Excel</button></div>
+<p id="bookHint"></p><div id="bookRows"></div><button class="wide" id="moreBook" hidden>Yana ko‘rsatish</button>
+</dialog>
+<script>
+const openReports=(()=>{
+const dateTZ=ms=>new Date(Number(ms)+18000000).toISOString().slice(0,19).replace('T',' ')
+function bounds(date,period){
+ if(period==='all')return [0,8640000000000000,'Barcha sanalar']
+ const day=new Date(date+'T00:00:00Z')
+ if(!Number.isFinite(+day))throw Error('Sanani tanlang')
+ if(period==='week')day.setUTCDate(day.getUTCDate()-(day.getUTCDay()+6)%7)
+ if(period==='month')day.setUTCDate(1)
+ const from=+day-18000000
+ if(period==='month')day.setUTCMonth(day.getUTCMonth()+1)
+ else day.setUTCDate(day.getUTCDate()+(period==='week'?7:1))
+ const end=+day-18000000
+ return [from,end,dateTZ(from).slice(0,10)+(period==='day'?'':' — '+dateTZ(end-1).slice(0,10))]
+}
+const actions={deposit:'Depozit',withdraw:'Yechish',payment:'To‘lov',buy:'Xarid',sell:'Sotish',grant:'Admin aktivi'}
+const labels={pending:'Tekshiruvda',approved:'Tasdiqlandi',rejected:'Rad etildi'}
+function summary(data,f){
+ const [from,end,title]=bounds(f.date,f.accounts?'all':f.period)
+ const stamp=x=>x.finished||x.created
+ const rows=data.filter(x=>(!f.uid||String(x.uid)===f.uid)&&(f.accounts||(
+ stamp(x)>=from&&stamp(x)<end&&(!f.status||f.status===x.status)&&(!f.kind||x.kind===f.kind))))
+ const total=k=>rows.reduce((s,x)=>s+(x.status==='approved'&&k.includes(x.kind)?Math.abs(x.delta):0),0)
+ const plus=total(['deposit','payment']),minus=total(['withdraw']),buys=total(['buy']),sales=total(['sell'])
+ const stats=f.accounts?[['Mijozlar',rows.length],['Jami balans',rows.reduce((s,r)=>s+r.balance,0)]]:
+ [['Kirim',plus],['Chiqim',minus],['Farq',plus-minus],['Amallar',rows.length],['Xarid',buys],['Sotish',sales],['Balans o‘zgarishi',plus-minus-buys+sales],['Faol mijozlar',new Set(rows.map(x=>x.uid)).size]]
+ const cols=f.accounts?['ID','Mijoz','Oxirgi kirish','Balans UZS']:['Sana va vaqt','ID','Mijoz','Amal','Aktiv','Miqdor','Summa UZS','Holat']
+ const values=f.accounts?rows.map(x=>[x.uid,x.display,x.lastLogin?dateTZ(x.lastLogin):'—',x.balance]):
+ rows.sort((a,b)=>stamp(b)-stamp(a)).map(x=>[dateTZ(stamp(x)),x.uid,x.display||'—',(x.manual?'Admin · ':'')+actions[x.kind],x.asset||'',x.quantity||'',x.kind==='grant'?Number(x.amount):x.delta,labels[x.status]])
+ const caption=[f.source,f.accounts?'Mijozlar':title,f.uid?'ID '+f.uid:'',!f.accounts&&labels[f.status],!f.accounts&&actions[f.kind]].filter(Boolean).join(' · ')
+ return {stats,caption,cols,values,accounts:f.accounts}
+}
+const fmt=v=>typeof v==='number'?v.toLocaleString('ru-RU',{maximumFractionDigits:8}):String(v)
+const noteBook='Jami faqat tasdiqlangan amallardan hisoblanadi. Admin aktivi so‘m balansiga kirmaydi.'
+function zipBook(files){
+ const enc=new TextEncoder(),parts=[],central=[]
+ const words=(...nums)=>new Uint8Array(nums.flatMap(x=>[x&255,x>>>8&255]))
+ const crcTable=Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=(n>>>1)^((n&1)?0xedb88320:0);return n})
+ let pos=0
+ for(const [path,xml] of Object.entries(files)){
+  const name=enc.encode(path),bytes=enc.encode(xml),n=bytes.length
+  let crc=-1
+  for(const b of bytes)crc=crcTable[(crc^b)&255]^(crc>>>8)
+  crc=~crc
+  const meta=words(20,0,0,0,33,crc,crc>>>16,n,n>>>16,n,n>>>16,name.length,0)
+  parts.push(words(0x4b50,0x0403),meta,name,bytes)
+  central.push(words(0x4b50,0x0201,20),meta,words(0,0,0,0,0,pos,pos>>>16),name)
+  pos+=30+name.length+n
+ }
+ const count=Object.keys(files).length,len=central.reduce((s,x)=>s+x.length,0)
+ return new Blob([...parts,...central,words(0x4b50,0x0605,0,0,count,count,len,len>>>16,pos,pos>>>16,0)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})
+}
+function excelBook(r){
+ const ns='http://schemas.openxmlformats.org/',main=ns+'spreadsheetml/2006/main',rel=ns+'officeDocument/2006/relationships'
+ const link=(kind,target)=>'<Relationships xmlns="'+ns+'package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/'+kind+'" Target="'+target+'"/></Relationships>'
+ const xml=s=>String(s).replace(/[\x00-\x1f]/g,' ').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+ const all=[['TezWallet · Virtual hisobot'],[r.caption],['Toshkent vaqti · UZS'],...r.stats,...(r.accounts?[]:[[noteBook]]),[],r.cols,...r.values]
+ const widths=r.accounts?[24,36,25,24]:[24,23,32,26,26,24,23,19]
+ const head=all.length-r.values.length
+ const body=all.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((v,j)=>{
+  const ref=String.fromCharCode(65+j)+(i+1)
+  return typeof v==='number'?'<c r="'+ref+'"><v>'+v+'</v></c>':'<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>'
+ }).join('')+'</row>').join('')
+ return zipBook({
+ '[Content_Types].xml':'<Types xmlns="'+ns+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+ '_rels/.rels':link('officeDocument','xl/workbook.xml'),
+ 'xl/workbook.xml':'<workbook xmlns="'+main+'" xmlns:r="'+rel+'"><sheets><sheet name="TezWallet" sheetId="1" r:id="rId1"/></sheets></workbook>',
+ 'xl/_rels/workbook.xml.rels':link('worksheet','worksheets/sheet1.xml'),
+ 'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+main+'"><cols>'+widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+body+'</sheetData><autoFilter ref="A'+head+':'+String.fromCharCode(64+widths.length)+all.length+'"/></worksheet>'
+ })
+}
+async function pdfBook(r){
+ const canvas=document.createElement('canvas')
+ canvas.width=2105;canvas.height=1488
+ const c=canvas.getContext('2d')
+ c.scale(2.5,2.5)
+ const ink='#151d2b',muted='#526072'
+ const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
+ const put=(v,x,y,w,size=10,color=ink,bold=false,align='left')=>{
+  c.font=(bold?'bold ':'')+size+'px sans-serif';c.fillStyle=color;c.textAlign=align
+  c.fillText(fmt(v),x,y,w)
+ }
+ const widths=r.accounts?[80,335,200,155]:[109,39,135,102,77,96,117,95]
+ const sheet=(row,y,heading=false)=>{
+  let x=36
+  row.forEach((v,j)=>{
+   const right=typeof v==='number'&&j!==(r.accounts?0:1)
+   put(v,right?x+widths[j]-5:x+5,y,widths[j]-10,9,heading?'#fff':ink,heading,right?'right':'left')
+   x+=widths[j]
+  })
+ }
+ const pages=Math.max(1,Math.ceil(r.values.length/16))
+ const chunks=[],offsets=[0],encoder=new TextEncoder()
+ let length=0
+ const add=x=>{const data=typeof x==='string'?encoder.encode(x):x;chunks.push(data);length+=data.length}
+ const obj=(id,body)=>{offsets[id]=length;add(id+' 0 obj\n'+body+'\nendobj\n')}
+ add('%PDF-1.4\n')
+ obj(1,'<< /Type /Catalog /Pages 2 0 R >>')
+ obj(2,'<< /Type /Pages /Count '+pages+' /Kids ['+Array.from({length:pages},(_,i)=>(3+3*i)+' 0 R').join(' ')+'] >>')
+ for(let i=0;i<pages;i++){
+  rect(0,0,842,596,'#fff');rect(0,0,842,56,ink);rect(36,15,25,25,'#ffda75')
+  put('T',43,34,16,16,ink,true);put('TezWallet',71,34,180,17,'white',true)
+  put('VIRTUAL HISOBOT   /   UZS',806,33,220,11,'#ffda75',true,'right')
+  put(r.caption,36,79,770,13,ink,true)
+  r.stats.forEach(([k,v],j)=>{
+   const x=36+j%4*193,y=90+Math.floor(j/4)*32
+   rect(x,y,190,30,'#f0f3f7');put(k,x+7,y+11,175,8,muted);put(v,x+7,y+25,175,11,ink,true)
+  })
+  rect(36,160,770,22,ink);sheet(r.cols,174,true)
+  r.values.slice(i*16,(i+1)*16).forEach((row,j)=>{
+   if(j%2)rect(36,182+j*22,770,22,'#f3f5f8')
+   sheet(row,196+j*22)
+  })
+  if(!r.values.length)put('Ma’lumot yo‘q',42,207,200)
+  rect(36,544,770,1,'#d9dfe7')
+  if(!r.accounts)put(noteBook,36,560,730,9,muted)
+  put('Toshkent vaqti · UTC+5',36,578,245,9,muted);put((i+1)+' / '+pages,806,578,100,9,ink,true,'right')
+  const jpg=Uint8Array.from(atob(canvas.toDataURL('image/jpeg',0.94).split(',')[1]),a=>a.charCodeAt(0))
+  const n=3+i*3,cmd='q 842 0 0 595 0 0 cm /I Do Q'
+  obj(n,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /I '+(n+1)+' 0 R >> >> /Contents '+(n+2)+' 0 R >>')
+  offsets[n+1]=length
+  add((n+1)+' 0 obj\n<< /Type /XObject /Subtype /Image /Width 2105 /Height 1488 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n')
+  add(jpg);add('\nendstream\nendobj\n')
+  obj(n+2,'<< /Length '+cmd.length+' >>\nstream\n'+cmd+'\nendstream')
+  if(i%3===2)await new Promise(done=>setTimeout(done,0))
+ }
+ const start=length
+ add('xref\n0 '+offsets.length+'\n0000000000 65535 f \n')
+ for(const x of offsets.slice(1))add(String(x).padStart(10,'0')+' 00000 n \n')
+ add('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF')
+ return new Blob(chunks,{type:'application/pdf'})
+}
+const el=id=>document.getElementById(id)
+let data=[],report,seq=0,shown=0,loaded=false
+function clearBook(){
+ report=null;shown=0
+ el('bookResult').textContent=el('bookHint').textContent=el('bookRows').textContent=''
+ el('moreBook').hidden=el('filesBook').hidden=true
+}
+function more(){
+ const r=report
+ for(const row of r.values.slice(shown,shown+30)){
+  const tile=document.createElement('div')
+  tile.className='line'
+  const [name,details,amount]=r.accounts?
+   ['ID '+row[0]+' · '+row[1],'Oxirgi kirish · '+row[2],row[3]]:
+   ['ID '+row[1]+' · '+row[2],row[0]+' · '+row[3]+' · '+row[7]+(row[4]?' · '+fmt(row[5])+' '+row[4]:''),row[6]]
+  tile.innerHTML='<div class="row"><b>'+esc(name)+'</b><b>'+esc(fmt(amount))+' UZS</b></div><small>'+esc(details)+'</small>'
+  el('bookRows').append(tile)
+ }
+ shown+=30;el('moreBook').hidden=shown>=r.values.length
+}
+function redraw(){
+ if(!loaded)return
+ clearBook()
+ el('bookDate').disabled=el('period').value==='all'
+ try{
+  const r=report=summary(data,{accounts:el('viewBook').value==='accounts',period:el('period').value,date:el('bookDate').value,uid:el('bookId').value.trim(),kind:el('typeBook').value,status:el('statusBook').value,source:el('book').selectedOptions[0].textContent})
+  el('bookResult').innerHTML='<p>'+esc(r.caption)+'</p><div class="metrics">'+r.stats.map(([k,v])=>'<div><small>'+k+'</small><b>'+fmt(v)+'</b></div>').join('')+'</div><small>UZS · '+(r.accounts?'Barcha hisoblar, shu jumladan amali yo‘q mijozlar.':noteBook+' Yakunlangan amal qaror sanasi, kutilayotgan so‘rov yuborilgan sanasi bilan ko‘rsatiladi.')+'</small>'
+  el('filesBook').hidden=false
+  el('bookHint').textContent=r.values.length?r.values.length+' ta yozuv':'Ma’lumot yo‘q'
+  more()
+ }catch(e){el('bookHint').textContent=e.message}
+}
+async function loadBook(first=false){
+ const id=++seq
+ loaded=false;data=[];clearBook()
+ el('bookHint').textContent='Yuklanmoqda…'
+ const view=el('viewBook').value
+ el('periodBox').hidden=view==='accounts'
+ try{
+  if(first||!el('book').options.length){
+   const {available}=await api('overview',{report:'sources'})
+   if(id!==seq)return
+   if(!available?.length)throw Error('Arxiv topilmadi')
+   el('book').replaceChildren(...available.map(x=>new Option(x.label,x.index)))
+  }
+  const index=Number(el('book').value),rows=[]
+  for(;;){
+   const page=await api('overview',{report:view,index,offset:rows.length})
+   if(id!==seq)return
+   if(!Array.isArray(page.rows))throw Error('Sahifani yangilang')
+   rows.push(...page.rows)
+   if(!page.more)break
+   el('bookHint').textContent='Yuklanmoqda… '+rows.length
+  }
+  data=rows;loaded=true;redraw()
+ }catch(e){if(id===seq)el('bookHint').textContent=e.message}
+}
+async function saveBook(ext){
+ const r=report,id=seq
+ if(!r)return
+ const button=el(ext==='pdf'?'getPDF':'getXLS')
+ button.disabled=true
+ try{
+  const file=ext==='pdf'?await pdfBook(r):excelBook(r)
+  if(id!==seq||r!==report)return
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(file)
+  a.download='TezWallet-'+el('book').value+'-'+el('viewBook').value+'-'+(r.accounts?'all':el('period').value+'-'+el('bookDate').value)+'.'+ext
+  document.body.append(a);a.click();a.remove()
+  setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+ }catch{el('bookHint').textContent='Fayl tayyorlanmadi. Qisqaroq davr tanlang.'}
+ finally{button.disabled=false}
+}
+return function(){
+ const dlg=el('ledger')
+ el('bookDate').value=dateTZ(Date.now()).slice(0,10)
+ el('period').value='day';el('bookId').value=el('typeBook').value=el('statusBook').value=''
+ el('viewBook').value='activity'
+ el('book').onchange=el('viewBook').onchange=el('reloadBook').onclick=()=>loadBook()
+ for(const k of ['period','bookDate','typeBook','statusBook'])el(k).onchange=redraw
+ el('bookId').oninput=redraw
+ el('getPDF').onclick=()=>saveBook('pdf')
+ el('getXLS').onclick=()=>saveBook('xlsx')
+ el('moreBook').onclick=more
+ dlg.onclose=()=>{seq++;data=[];loaded=false;clearBook()}
+ dlg.showModal();loadBook(true)
+}
+})()
+</script>

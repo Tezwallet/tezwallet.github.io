@@ -54,5 +54,5 @@ export default {async fetch(req,env,ctx){
  })().catch(err=>{initialized=null;throw err})
  await initialized
  url.pathname=url.pathname.slice(clientOnly?7:3)
- return next.fetch(new Request(url.toString(),req),{AI:env.AI,DB:isolated(env.DB),direct,clientOnly,ADMIN_CODE:clientOnly?undefined:env.ADMIN_CODE},ctx)
+ return next.fetch(new Request(url.toString(),req),{AI:env.AI,reportDB:clientOnly?undefined:env.DB,DB:isolated(env.DB),direct,clientOnly,ADMIN_CODE:clientOnly?undefined:env.ADMIN_CODE},ctx)
 }}

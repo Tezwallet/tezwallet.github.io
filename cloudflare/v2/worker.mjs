@@ -1,6 +1,7 @@
 import translations from './i18n.html'
 import gate from './gate.html'
 import client from './client.html'
+import reports from './reports.html'
 import panel from './panel.html'
 const validSecret=v=>typeof v==='string'&&v.length>=12&&v.length<=96
 let prepared;
@@ -299,6 +300,38 @@ async function getNotice(q,id=1){
  const row=await q('SELECT body,version FROM tw2_crypto_notice WHERE id=?',id).first()
  return {body:noticeError(row.body)?'':row.body,version:row.version}
 }
+// Only reached from the authenticated owner overview. SQL identifiers are fixed here.
+async function readReport(db,b){
+ const sets=[['tw2_reset_20270102_a_','Joriy'],['tw2_reset_20270101_a_','Arxiv 01.01.2027'],['tw2_fresh_','Avvalgi arxiv'],['tw2_','Dastlabki V2']]
+ const tables=new Set((await db.prepare("SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name GLOB 'tw2_*'").all()).results.map(x=>x.name))
+ const available=sets.map(([p,label],index)=>({index,label})).filter(({index})=>tables.has(sets[index][0]+'profiles'))
+ if(b.report==='sources')return reply({available})
+ const offset=b.offset??0
+ if(!available.some(x=>x.index===b.index)||!Number.isSafeInteger(offset)||offset<0||!['accounts','activity'].includes(b.report))return fail()
+ const p=sets[b.index][0],has=k=>tables.has(p+k)
+ const ledger=has('tw2_activity')?'tw2_activity':'requests'
+ if(!has(ledger))return fail('Topilmadi',404)
+ let sql
+ if(b.report==='accounts'){
+  sql='SELECT u.uid,u.display,'+(has('login_activity')?'(SELECT signed_in FROM '+p+'login_activity WHERE uid=u.uid)':'NULL')+' AS lastLogin,'+
+   '(SELECT COALESCE(SUM(delta),0) FROM '+p+ledger+" WHERE uid=u.uid AND status='approved') AS balance FROM "+p+'profiles u ORDER BY u.uid'
+ }else{
+  sql="SELECT a.id,a.uid,u.display,a.kind,a.delta,a.unit,a.amount,a.status,a.created,a.finished,CASE WHEN a.kind IN ('buy','sell') THEN a.method END AS trade,CASE WHEN a.method LIKE 'Admin · %' THEN 1 ELSE 0 END AS manual FROM "+p+ledger+' a LEFT JOIN '+p+'profiles u ON u.uid=a.uid ORDER BY a.id'
+ }
+ const rows=(await db.prepare(sql+' LIMIT 401 OFFSET ?').bind(offset).all()).results
+ const more=rows.length>400
+ if(more)rows.pop()
+ for(const row of rows)if(row.trade){
+  let t={}
+  try{t=JSON.parse(row.trade)||{}}catch{}
+  row.asset=String(t.name||t.symbol||'').slice(0,90)
+  row.quantity=Number(t.qty)/1e8||0
+  if(t.grant||row.id<0)row.kind='grant'
+  delete row.trade
+ }
+ return reply({rows,more})
+}
+
 async function overviewData(q,cfg,rev){
   return {notice:await getNotice(q),withdrawNotice:await getNotice(q,2),cryptoNotice:await getNotice(q,3),cfg,rev,users:(await q('SELECT *,uid IN (SELECT uid FROM locked_users) AS blocked,(SELECT MAX(m.id) FROM messages m WHERE m.uid=accounts.uid AND m.author=\'client\' AND m.body IS NOT NULL) AS latest,(SELECT signed_in FROM login_activity WHERE uid=accounts.uid) AS signedIn,(SELECT seen FROM login_activity WHERE uid=accounts.uid) AS lastSeen FROM accounts ORDER BY uid DESC').all()).results,
    items:describe((await q("SELECT "+fields+" FROM tw2_activity ORDER BY (status='pending') DESC,created DESC,id DESC").all()).results)}
@@ -403,7 +436,7 @@ export default {async fetch(req,env){
     snapshot=await overviewData(query,cfg,rev)
    }catch{ console.warn('Admin initial data unavailable') }
    const safe=JSON.stringify(snapshot).replaceAll('<','\\u003c')
-   return locked(panel.replace('ADMIN_INITIAL_JSON',()=>safe))
+   return locked(panel.replace('</html>',()=>reports+'</html>').replace('ADMIN_INITIAL_JSON',()=>safe))
   }
  if(!await env.DB.prepare('SELECT id FROM owner_key WHERE id=1').first() && !validSecret(env.ADMIN_CODE))
  return locked('Cloudflare → Settings → Variables and Secrets → ADMIN_CODE maxfiy kodini sozlang (12–96 belgi).',503)
@@ -619,6 +652,7 @@ export default {async fetch(req,env){
   return reply({me:account,latest:(await q("SELECT MAX(id) AS id FROM messages WHERE uid=? AND author='admin' AND body IS NOT NULL",me.uid).first())?.id||0,method:user.startsWith('phone-')?'Phone':user.startsWith('email-')?'Email':'ID',items:describe(items),cfg,rev})
  }
  if(op==='overview'&&admin){
+  if(b.report&&env.reportDB)return await readReport(env.reportDB,b)
   return reply(await overviewData(q,cfg,rev))
  }
  if(op==='profile'&&admin){
