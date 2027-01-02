@@ -68,6 +68,36 @@ article h1{letter-spacing:-.04em;font-weight:780;font-size:clamp(25px,7vw,39px);
 #historyQuery{margin-bottom:4px}#records{margin-top:12px}
 .welcome{background:radial-gradient(ellipse at 50% 0,#30291e,transparent 56%),#13161e;border:1px solid #474035}
 @media(max-width:370px){article{padding:14px}.eye{margin-left:2px;width:30px}article .row b{font-size:13px}.walletActions button{font-size:13px}}
+</style><style>
+/* Compact admin layout */
+body{font-size:14px;line-height:1.43}
+header,main{padding-inline:clamp(10px,4vw,16px)}
+header{font-size:clamp(16px,4.6vw,19px);padding-top:14px}
+header .logo{width:36px;height:36px;border-radius:11px;margin-right:3px}
+#banner{margin-top:7px;padding:4px 12px}
+#adminInstallBox{padding:5px 12px!important}
+#adminInstall{padding:9px 14px!important}
+#adminGuide{margin:6px auto}
+section,article,dialog,.bank{padding:15px;border-radius:19px}
+section,article{margin-bottom:12px}
+h1,article h1{font-size:clamp(22px,6vw,32px);margin:8px 0}
+h2{font-size:17px;margin:9px 0}
+p{margin:9px 0}
+button,article button{font-size:13px;padding:10px 11px;min-height:43px}
+input,select{padding:10px;margin:4px 0 10px}
+.wide{margin-top:7px}
+.line{padding:12px 0}
+.manage{gap:6px;margin-top:6px}
+#nav{padding:6px 8px max(6px,env(safe-area-inset-bottom))}
+#nav button{padding:8px 4px;font-size:clamp(11px,3vw,13px)}
+.welcome{padding:clamp(18px,5vw,32px);margin-top:2vh}
+.welcome .logo{width:60px;height:60px;font-size:29px;border-radius:18px}
+.welcome button{min-height:44px}
+.welcome p{margin:9px auto 16px}
+#thread{padding:14px}
+#thread .bubble p{font-size:14px}
+#thread textarea{padding:10px;margin:9px 0}
+@media(max-width:360px){section,article,dialog{padding:12px}button{padding-inline:8px}header{letter-spacing:-.6px}#lang{max-width:86px}}
 </style><header><span><span class="logo">T</span> Tezwallet</span><select class="lang" id="lang"><option value="uz">O‘zbekcha</option><option value="ru">Русский</option><option value="en">English</option><option value="kk">Қазақша</option><option value="tg">Тоҷикӣ</option><option value="ky">Кыргызча</option></select></header><div style="text-align:center;padding:8px 18px" id="adminInstallBox"><button type="button" id="adminInstall" style="border:1px solid #735f35;color:#ffdc81;background:#211e18;padding:12px 18px;border-radius:14px">↓ TezWallet Admin ilovasini o‘rnatish</button><p hidden id="adminGuide">Chrome menyusida ⋮ → Bosh ekranga qo‘shish → O‘rnatish ni tanlang. iPhone’da Safari → Ulashish → Bosh ekranga qo‘shish.</p></div>
 <script>
 (()=>{
